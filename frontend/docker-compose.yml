@@ -1,0 +1,11 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports: ["80:80"]
+    environment:
+      ORG_API: ${ORG_API:?}
+      USER_API: ${USER_API:?}
+      COURSE_API: ${COURSE_API:?}
+      SCHEDULE_API: ${SCHEDULE_API:?}
+      PURCHASE_API: ${PURCHASE_API:?}
