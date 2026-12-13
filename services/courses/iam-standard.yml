@@ -1,0 +1,24 @@
+role:
+  statements:
+  - Effect: Allow
+    Action:
+    - dynamodb:GetItem
+    - dynamodb:Query
+    - dynamodb:ConditionCheckItem
+    Resource:
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_curso
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_curso/index/*
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_horario
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_horario/index/*
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_compras
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_compras/index/*
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_token
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_token/index/*
+  - Effect: Allow
+    Action:
+    - dynamodb:PutItem
+    - dynamodb:UpdateItem
+    - dynamodb:DeleteItem
+    Resource:
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_curso
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_compras

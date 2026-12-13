@@ -1,0 +1,105 @@
+service: api-curso
+frameworkVersion: '4'
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${env:AWS_REGION}
+  stage: ${env:STAGE}
+  timeout: 28
+  memorySize: 512
+  environment:
+    STAGE: ${sls:stage}
+  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  apiGateway:
+    shouldStartNameWithService: true
+build:
+  esbuild: false
+functions:
+  crearCurso:
+    handler: courses/handlers/main.Lambda_CrearCurso
+    events:
+    - http:
+        path: /curso/crear
+        method: post
+  listarCursos:
+    handler: courses/handlers/main.Lambda_ListarCursos
+    events:
+    - http:
+        path: /curso/listar
+        method: get
+    vpc:
+      securityGroupIds:
+      - ${env:LAMBDA_GROUP}
+      subnetIds:
+      - ${env:SUBNET_A}
+      - ${env:SUBNET_B}
+    environment:
+      FASTAPI_URL: http://${env:SEARCH_IP}:8080
+  obtenerCurso:
+    handler: courses/handlers/main.Lambda_BuscarCurso
+    events:
+    - http:
+        path: /curso/buscar
+        method: get
+  actualizarCurso:
+    handler: courses/handlers/main.Lambda_ModiCurso
+    events:
+    - http:
+        path: /curso/modificar
+        method: put
+  eliminarCurso:
+    handler: courses/handlers/main.Lambda_EliminarCurso
+    events:
+    - http:
+        path: /curso/eliminar
+        method: delete
+  doc:
+    handler: courses/handlers/main.Lambda_Doc
+    events:
+    - http:
+        path: /doc
+        method: get
+    - http:
+        path: /doc/{proxy+}
+        method: get
+resources:
+  Resources:
+    TablaCursos:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-t_curso
+        AttributeDefinitions:
+        - AttributeName: tenant_id
+          AttributeType: S
+        - AttributeName: curso_id
+          AttributeType: S
+        - AttributeName: tenant_instructor
+          AttributeType: S
+        KeySchema:
+        - AttributeName: tenant_id
+          KeyType: HASH
+        - AttributeName: curso_id
+          KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+        StreamSpecification:
+          StreamViewType: NEW_AND_OLD_IMAGES
+        GlobalSecondaryIndexes:
+        - IndexName: tenant_instructor_index
+          KeySchema:
+          - AttributeName: tenant_instructor
+            KeyType: HASH
+          - AttributeName: curso_id
+            KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+  Outputs:
+    TablaCursosStreamArn:
+      Description: ARN del Stream de la tabla de cursos
+      Value:
+        Fn::GetAtt:
+        - TablaCursos
+        - StreamArn
+      Export:
+        Name: ${self:service}-${sls:stage}-CursoStreamArn
