@@ -1,0 +1,22 @@
+role:
+  statements:
+  - Effect: Allow
+    Action:
+    - dynamodb:GetItem
+    - dynamodb:Query
+    - dynamodb:ConditionCheckItem
+    Resource:
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_usuario
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_usuario/index/*
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_token
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_token/index/*
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_org
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_org/index/*
+  - Effect: Allow
+    Action:
+    - dynamodb:PutItem
+    - dynamodb:UpdateItem
+    - dynamodb:DeleteItem
+    Resource:
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_usuario
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_token

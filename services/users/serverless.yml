@@ -1,0 +1,100 @@
+service: api-usuario
+frameworkVersion: '4'
+provider:
+  name: aws
+  runtime: python3.12
+  region: ${env:AWS_REGION}
+  stage: ${env:STAGE}
+  timeout: 28
+  memorySize: 512
+  environment:
+    ALLOW_HTTP_DEMO: ${env:ALLOW_HTTP_DEMO, 'false'}
+    STAGE: ${sls:stage}
+  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  apiGateway:
+    shouldStartNameWithService: true
+functions:
+  crear:
+    handler: handlers.main.Lambda_CrearUsuario
+    events:
+    - http:
+        path: /usuario/crear
+        method: post
+  login:
+    handler: handlers.main.Lambda_LoginUsuario
+    events:
+    - http:
+        path: /usuario/login
+        method: post
+  logout:
+    handler: handlers.main.Lambda_Logout
+    events:
+    - http:
+        path: /usuario/logout
+        method: post
+  validar:
+    handler: handlers.main.Lambda_ValidarTokenAcceso
+    events:
+    - http:
+        path: /usuario/validar
+        method: post
+  listar:
+    handler: handlers.main.Lambda_ListarUsuario
+    events:
+    - http:
+        path: /usuario/listar
+        method: post
+  buscar:
+    handler: handlers.main.Lambda_BuscarUsuario
+    events:
+    - http:
+        path: /usuario/buscar
+        method: get
+  doc:
+    handler: handlers.main.Lambda_Doc
+    events:
+    - http:
+        path: /doc
+        method: get
+    - http:
+        path: /doc/{proxy+}
+        method: get
+resources:
+  Resources:
+    TablaUsuarios:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-t_usuario
+        AttributeDefinitions:
+        - AttributeName: tenant_id_rol
+          AttributeType: S
+        - AttributeName: dni
+          AttributeType: S
+        KeySchema:
+        - AttributeName: tenant_id_rol
+          KeyType: HASH
+        - AttributeName: dni
+          KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+    TablaTokens:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-t_token
+        AttributeDefinitions:
+        - AttributeName: tenant_id
+          AttributeType: S
+        - AttributeName: token
+          AttributeType: S
+        KeySchema:
+        - AttributeName: tenant_id
+          KeyType: HASH
+        - AttributeName: token
+          KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+        TimeToLiveSpecification:
+          AttributeName: expires_at
+          Enabled: true
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
