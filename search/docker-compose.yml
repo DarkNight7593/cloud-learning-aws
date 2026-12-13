@@ -1,0 +1,18 @@
+services:
+  elasticsearch:
+    image: elasticsearch:8.19.10
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: -Xms384m -Xmx384m
+    volumes:
+      - indices:/usr/share/elasticsearch/data
+  search:
+    build: .
+    environment:
+      ELASTIC_URL: http://elasticsearch:9200
+    depends_on: [elasticsearch]
+volumes:
+  indices:
