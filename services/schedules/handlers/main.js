@@ -27,7 +27,7 @@ async function save(user, data, creating) {
   check(!all.some(h => h.horario_id !== horario_id && h.dias.some(d => dias.includes(d)) &&
     inicio_hora < h.fin_hora && fin_hora > h.inicio_hora),409,'El turno se superpone a otro horario del curso.')
   const fields = { dias, inicio_hora, fin_hora }
-  const row = { ...key(user,{ ...data, horario_id }), tenant_id: user.tenant, curso_id: data.curso_id, ...fields }
+  const row = { ...all.find(h => h.horario_id === horario_id), ...key(user,{ ...data, horario_id }), tenant_id: user.tenant, curso_id: data.curso_id, ...fields }
   const updates = creating ? [] : (await purchases(item)).filter(p => p.horario_id === horario_id)
     .map(p => updatePurchase(p,fields))
   await transact([{ ConditionCheck: { TableName: table('curso'), Key: { tenant_id: user.tenant, curso_id: item.curso_id },

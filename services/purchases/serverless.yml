@@ -1,0 +1,103 @@
+service: api-compras
+frameworkVersion: '4'
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${env:AWS_REGION}
+  stage: ${env:STAGE}
+  timeout: 28
+  memorySize: 512
+  environment:
+    STAGE: ${sls:stage}
+  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  apiGateway:
+    shouldStartNameWithService: true
+build:
+  esbuild: false
+functions:
+  comprarCurso:
+    handler: purchases/handlers/main.Lambda_Comprar
+    events:
+    - http:
+        path: /compra/comprar
+        method: post
+  listarCompras:
+    handler: purchases/handlers/main.Lambda_ListarCompras
+    events:
+    - http:
+        path: /compra/listar
+        method: get
+  eliminarCompra:
+    handler: purchases/handlers/main.Lambda_EliminarCompra
+    events:
+    - http:
+        path: /compra/eliminar
+        method: delete
+  actualizarCompras:
+    handler: purchases/handlers/main.Lambda_ActuCompras
+    events:
+    - http:
+        path: /compra/actualizar
+        method: put
+  doc:
+    handler: purchases/handlers/main.Lambda_Doc
+    events:
+    - http:
+        path: /doc
+        method: get
+    - http:
+        path: /doc/{proxy+}
+        method: get
+resources:
+  Resources:
+    TablaCompras:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-t_compras
+        AttributeDefinitions:
+        - AttributeName: tenant_id_dni_estado
+          AttributeType: S
+        - AttributeName: curso_id
+          AttributeType: S
+        - AttributeName: tenant_id_curso_id
+          AttributeType: S
+        - AttributeName: alumno_dni
+          AttributeType: S
+        - AttributeName: horario_id
+          AttributeType: S
+        KeySchema:
+        - AttributeName: tenant_id_dni_estado
+          KeyType: HASH
+        - AttributeName: curso_id
+          KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+        StreamSpecification:
+          StreamViewType: NEW_AND_OLD_IMAGES
+        GlobalSecondaryIndexes:
+        - IndexName: tenant_curso_index
+          KeySchema:
+          - AttributeName: tenant_id_curso_id
+            KeyType: HASH
+          - AttributeName: alumno_dni
+            KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: tenant_curso_horario_index
+          KeySchema:
+          - AttributeName: tenant_id_curso_id
+            KeyType: HASH
+          - AttributeName: horario_id
+            KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+  Outputs:
+    TablaComprasStreamArn:
+      Description: ARN del Stream de la tabla de compras
+      Value:
+        Fn::GetAtt:
+        - TablaCompras
+        - StreamArn
+      Export:
+        Name: ${self:service}-${sls:stage}-CompraStreamArn
