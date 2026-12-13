@@ -1,0 +1,206 @@
+Resources:
+  Search:
+    DependsOn:
+    - DefaultRoute
+    - PublicARoute
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: UbuntuImage
+      InstanceType: ${env:SEARCH_INSTANCE_TYPE, ''}
+      SubnetId:
+        Ref: PublicA
+      SecurityGroupIds:
+      - Fn::GetAtt:
+        - SearchSG
+        - GroupId
+      IamInstanceProfile:
+        Fn::If:
+        - Standard
+        - Ref: MachineProfile
+        - LabInstanceProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+      - DeviceName: /dev/sda1
+        Ebs:
+          Encrypted: true
+          VolumeSize: 32
+          VolumeType: gp3
+      UserData:
+        Fn::Base64: '#!/bin/bash
+
+          set -euo pipefail
+
+          export DEBIAN_FRONTEND=noninteractive
+
+          apt-get -o Acquire::Retries=5 update
+
+          apt-get install -y git docker.io docker-compose-v2 curl
+
+          systemctl enable --now docker
+
+          git clone --no-checkout ''${env:REPOSITORY_URL, ''''}'' /opt/campus
+
+          cd /opt/campus
+
+          git checkout --detach ''${env:DEPLOY_SHA, ''''}''
+
+          bash infrastructure/scripts/search-init.sh
+
+          '
+      Tags:
+      - Key: Name
+        Value: campus-${sls:stage}-Search
+  FrontA:
+    DependsOn:
+    - DefaultRoute
+    - PublicARoute
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: UbuntuImage
+      InstanceType: ${env:FRONTEND_INSTANCE_TYPE, ''}
+      SubnetId:
+        Ref: PublicA
+      SecurityGroupIds:
+      - Fn::GetAtt:
+        - WebSG
+        - GroupId
+      IamInstanceProfile:
+        Fn::If:
+        - Standard
+        - Ref: MachineProfile
+        - LabInstanceProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+      - DeviceName: /dev/sda1
+        Ebs:
+          Encrypted: true
+          VolumeSize: 14
+          VolumeType: gp3
+      UserData:
+        Fn::Base64: '#!/bin/bash
+
+          set -euo pipefail
+
+          export DEBIAN_FRONTEND=noninteractive
+
+          apt-get -o Acquire::Retries=5 update
+
+          apt-get install -y git docker.io docker-compose-v2 curl
+
+          systemctl enable --now docker
+
+          git clone --no-checkout ''${env:REPOSITORY_URL, ''''}'' /opt/campus
+
+          cd /opt/campus
+
+          git checkout --detach ''${env:DEPLOY_SHA, ''''}''
+
+          install -m 600 /dev/null /etc/campus.env
+
+          cat >/etc/campus.env <<''ENV''
+
+          ORG_API=${env:ORG_API, ''''}
+
+          USER_API=${env:USER_API, ''''}
+
+          COURSE_API=${env:COURSE_API, ''''}
+
+          SCHEDULE_API=${env:SCHEDULE_API, ''''}
+
+          PURCHASE_API=${env:PURCHASE_API, ''''}
+
+          ENV
+
+          bash infrastructure/scripts/frontend-init.sh
+
+          '
+      Tags:
+      - Key: Name
+        Value: campus-${sls:stage}-FrontA
+    Condition: WebEnabled
+  FrontB:
+    DependsOn:
+    - DefaultRoute
+    - PublicBRoute
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: UbuntuImage
+      InstanceType: ${env:FRONTEND_INSTANCE_TYPE, ''}
+      SubnetId:
+        Ref: PublicB
+      SecurityGroupIds:
+      - Fn::GetAtt:
+        - WebSG
+        - GroupId
+      IamInstanceProfile:
+        Fn::If:
+        - Standard
+        - Ref: MachineProfile
+        - LabInstanceProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+      - DeviceName: /dev/sda1
+        Ebs:
+          Encrypted: true
+          VolumeSize: 14
+          VolumeType: gp3
+      UserData:
+        Fn::Base64: '#!/bin/bash
+
+          set -euo pipefail
+
+          export DEBIAN_FRONTEND=noninteractive
+
+          apt-get -o Acquire::Retries=5 update
+
+          apt-get install -y git docker.io docker-compose-v2 curl
+
+          systemctl enable --now docker
+
+          git clone --no-checkout ''${env:REPOSITORY_URL, ''''}'' /opt/campus
+
+          cd /opt/campus
+
+          git checkout --detach ''${env:DEPLOY_SHA, ''''}''
+
+          install -m 600 /dev/null /etc/campus.env
+
+          cat >/etc/campus.env <<''ENV''
+
+          ORG_API=${env:ORG_API, ''''}
+
+          USER_API=${env:USER_API, ''''}
+
+          COURSE_API=${env:COURSE_API, ''''}
+
+          SCHEDULE_API=${env:SCHEDULE_API, ''''}
+
+          PURCHASE_API=${env:PURCHASE_API, ''''}
+
+          ENV
+
+          bash infrastructure/scripts/frontend-init.sh
+
+          '
+      Tags:
+      - Key: Name
+        Value: campus-${sls:stage}-FrontB
+    Condition: SecondWeb
+Outputs:
+  SearchPrivateIp:
+    Value:
+      Fn::GetAtt:
+      - Search
+      - PrivateIp
+  SearchInstance:
+    Value:
+      Ref: Search

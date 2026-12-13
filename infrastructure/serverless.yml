@@ -1,0 +1,41 @@
+service: campus-infra
+frameworkVersion: '4'
+provider:
+  name: aws
+  region: ${env:AWS_REGION, 'us-east-1'}
+  stage: ${env:STAGE, 'dev'}
+resources:
+- Conditions:
+    Standard:
+      Fn::Equals:
+      - ${env:AWS_MODE, ''}
+      - standard
+    WebEnabled:
+      Fn::Equals:
+      - ${env:WEB_ENABLED, ''}
+      - 'yes'
+    WithTLS:
+      Fn::And:
+      - Fn::Equals:
+        - ${env:WEB_ENABLED, ''}
+        - 'yes'
+      - Fn::Equals:
+        - ${env:TLS, ''}
+        - 'yes'
+    SecondWeb:
+      Fn::And:
+      - Fn::Equals:
+        - ${env:WEB_ENABLED, ''}
+        - 'yes'
+      - Fn::Equals:
+        - ${env:FRONTEND_INSTANCES, ''}
+        - '2'
+  Parameters:
+    UbuntuImage:
+      Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+      Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+- ${file(./network.yml)}
+- ${file(./security.yml)}
+- ${file(./iam.yml)}
+- ${file(./compute.yml)}
+- ${file(./load-balancer.yml)}
