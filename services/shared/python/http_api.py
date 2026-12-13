@@ -1,0 +1,98 @@
+"""Contrato HTTP común a API Gateway y al adaptador de pruebas."""
+import hashlib
+import json
+import os
+import re
+import time
+from functools import wraps
+from http.cookies import SimpleCookie
+from pathlib import Path
+
+import boto3
+from botocore.exceptions import ClientError
+
+db = boto3.resource("dynamodb")
+TENANT = re.compile(r"[a-z][a-z0-9-]{2,31}")
+
+
+def table(name):
+    return db.Table(f"{os.environ['STAGE']}-t_{name}")
+
+
+class Problem(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def require(condition, code=400, message="Datos inválidos."):
+    if not condition:
+        raise Problem(code, message)
+
+
+def text(value, limit=80):
+    require(isinstance(value, str) and 1 <= len(value.strip()) <= limit)
+    return value.strip()
+
+
+def tenant_id(data):
+    tenant = text(data.get("tenant_id"), 32)
+    require(TENANT.fullmatch(tenant))
+    return tenant
+
+
+def session(headers):
+    cookie = SimpleCookie(headers.get("cookie", "")).get("campus")
+    tenant, _, token = (cookie.value if cookie else "").partition(".")
+    if not TENANT.fullmatch(tenant) or not re.fullmatch("[a-f0-9]{64}", token):
+        return None
+    key = {"tenant_id": tenant, "token": hashlib.sha256(token.encode()).hexdigest()}
+    item = table("token").get_item(Key=key, ConsistentRead=True).get("Item")
+    if item and item["expires_at"] > time.time():
+        return item
+
+
+def profile(headers, admin=False):
+    item = session(headers)
+    require(item, 401, "Inicia sesión de nuevo.")
+    require(not admin or item["rol"] == "admin", 403, "Acceso restringido.")
+    return item
+
+
+def pages(query, **kwargs):
+    while True:
+        data = query(**kwargs)
+        yield from data["Items"]
+        if "LastEvaluatedKey" not in data:
+            break
+        kwargs["ExclusiveStartKey"] = data["LastEvaluatedKey"]
+
+
+def endpoint(action):
+    @wraps(action)
+    def handler(event, context):
+        status = 200
+        out = {"Content-Type": "application/json", "Cache-Control": "no-store"}
+        try:
+            headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+            if event.get("httpMethod") == "GET":
+                data = event.get("queryStringParameters") or {}
+            else:
+                require(headers.get("x-campus") == "web", 403, "Solicitud no autorizada.")
+                data = json.loads(event.get("body") or "{}")
+            require(isinstance(data, dict))
+            payload = action(data, headers, out)
+        except Problem as error:
+            status, payload = error.code, {"error": str(error)}
+        except (ValueError, TypeError):
+            status, payload = 400, {"error": "Solicitud inválida."}
+        except ClientError as error:
+            if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            status, payload = 409, {"error": "Este registro ya existe o cambió."}
+        return {"statusCode": status, "headers": out, "body": json.dumps(payload, default=str)}
+    return handler
+
+
+def document(module):
+    return endpoint(lambda *_: json.loads((Path(module).resolve().parents[1] / "openapi.json").read_text()))

@@ -1,0 +1,72 @@
+service: api-org
+frameworkVersion: '4'
+provider:
+  name: aws
+  runtime: python3.12
+  region: ${env:AWS_REGION}
+  stage: ${env:STAGE}
+  timeout: 28
+  memorySize: 512
+  environment:
+    STAGE: ${sls:stage}
+  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  apiGateway:
+    shouldStartNameWithService: true
+functions:
+  crearorg:
+    handler: handlers.main.Lambda_CrearOrganizacion
+    events:
+    - http:
+        path: /org/crear
+        method: post
+        authorizer: aws_iam
+    vpc:
+      securityGroupIds:
+      - ${env:LAMBDA_GROUP}
+      subnetIds:
+      - ${env:SUBNET_A}
+      - ${env:SUBNET_B}
+    environment:
+      FASTAPI_URL: http://${env:SEARCH_IP}:8080
+  listarorg:
+    handler: handlers.main.Lambda_ListarOrg
+    events:
+    - http:
+        path: /org/listar
+        method: get
+  buscarorg:
+    handler: handlers.main.Lambda_BuscarOrg
+    events:
+    - http:
+        path: /org/buscar
+        method: get
+  modificarorg:
+    handler: handlers.main.Lambda_ModiOrg
+    events:
+    - http:
+        path: /org/modi
+        method: put
+  doc:
+    handler: handlers.main.Lambda_Doc
+    events:
+    - http:
+        path: /doc
+        method: get
+    - http:
+        path: /doc/{proxy+}
+        method: get
+resources:
+  Resources:
+    TablaOrg:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-t_org
+        AttributeDefinitions:
+        - AttributeName: tenant_id
+          AttributeType: S
+        KeySchema:
+        - AttributeName: tenant_id
+          KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
