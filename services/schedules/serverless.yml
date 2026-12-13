@@ -1,0 +1,97 @@
+service: api-horario
+frameworkVersion: '4'
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${env:AWS_REGION}
+  stage: ${env:STAGE}
+  timeout: 28
+  memorySize: 512
+  environment:
+    STAGE: ${sls:stage}
+  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  apiGateway:
+    shouldStartNameWithService: true
+build:
+  esbuild: false
+functions:
+  crearHorario:
+    handler: schedules/handlers/main.Lambda_CrearHorario
+    events:
+    - http:
+        path: /horario/crear
+        method: post
+  listarHorario:
+    handler: schedules/handlers/main.Lambda_ListarHorario
+    events:
+    - http:
+        path: /horario/listar
+        method: get
+  obtenerHorario:
+    handler: schedules/handlers/main.Lambda_BuscarHorario
+    events:
+    - http:
+        path: /horario/buscar
+        method: get
+  actualizarHorario:
+    handler: schedules/handlers/main.Lambda_ModiHorario
+    events:
+    - http:
+        path: /horario/modificar
+        method: put
+  eliminarHorario:
+    handler: schedules/handlers/main.Lambda_EliminarHorario
+    events:
+    - http:
+        path: /horario/eliminar
+        method: delete
+  doc:
+    handler: schedules/handlers/main.Lambda_Doc
+    events:
+    - http:
+        path: /doc
+        method: get
+    - http:
+        path: /doc/{proxy+}
+        method: get
+resources:
+  Resources:
+    TablaHorario:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-t_horario
+        AttributeDefinitions:
+        - AttributeName: tenant_id_curso_id
+          AttributeType: S
+        - AttributeName: horario_id
+          AttributeType: S
+        - AttributeName: tenant_id
+          AttributeType: S
+        KeySchema:
+        - AttributeName: tenant_id_curso_id
+          KeyType: HASH
+        - AttributeName: horario_id
+          KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+        StreamSpecification:
+          StreamViewType: NEW_AND_OLD_IMAGES
+        GlobalSecondaryIndexes:
+        - IndexName: tenant_horario_index
+          KeySchema:
+          - AttributeName: tenant_id
+            KeyType: HASH
+          - AttributeName: horario_id
+            KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+  Outputs:
+    TablaHorarioStreamArn:
+      Description: ARN del Stream de la tabla de horarios
+      Value:
+        Fn::GetAtt:
+        - TablaHorario
+        - StreamArn
+      Export:
+        Name: ${self:service}-${sls:stage}-HorarioStreamArn
