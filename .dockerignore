@@ -1,0 +1,10 @@
+.git
+**/.env*
+**/.aws
+**/*.pem
+**/node_modules
+**/dist
+**/.serverless
+.build
+docs
+**/__pycache__
