@@ -1,0 +1,81 @@
+service: sync-elasticsearch
+frameworkVersion: '4'
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${env:AWS_REGION}
+  stage: ${env:STAGE}
+  timeout: 28
+  memorySize: 512
+  environment:
+    STAGE: ${sls:stage}
+    BUCKET_COMPRAS: campus-compras-${aws:accountId}-${aws:region}-${sls:stage}
+  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  apiGateway:
+    shouldStartNameWithService: true
+build:
+  esbuild: false
+functions:
+  procesarCursosStream:
+    handler: streams/handlers/course-stream.handler
+    events:
+    - stream:
+        type: dynamodb
+        arn:
+          Fn::ImportValue: api-curso-${sls:stage}-CursoStreamArn
+        batchSize: 5
+        startingPosition: TRIM_HORIZON
+        functionResponseType: ReportBatchItemFailures
+    vpc:
+      securityGroupIds:
+      - ${env:LAMBDA_GROUP}
+      subnetIds:
+      - ${env:SUBNET_A}
+      - ${env:SUBNET_B}
+    environment:
+      FASTAPI_URL: http://${env:SEARCH_IP}:8080
+  procesarHorariosStream:
+    handler: streams/handlers/schedule-stream.handler
+    events:
+    - stream:
+        type: dynamodb
+        arn:
+          Fn::ImportValue: api-horario-${sls:stage}-HorarioStreamArn
+        batchSize: 5
+        startingPosition: TRIM_HORIZON
+        functionResponseType: ReportBatchItemFailures
+    vpc:
+      securityGroupIds:
+      - ${env:LAMBDA_GROUP}
+      subnetIds:
+      - ${env:SUBNET_A}
+      - ${env:SUBNET_B}
+    environment:
+      FASTAPI_URL: http://${env:SEARCH_IP}:8080
+  procesarComprasStream:
+    handler: streams/handlers/purchase-stream.handler
+    events:
+    - stream:
+        type: dynamodb
+        arn:
+          Fn::ImportValue: api-compras-${sls:stage}-CompraStreamArn
+        batchSize: 5
+        startingPosition: TRIM_HORIZON
+        functionResponseType: ReportBatchItemFailures
+resources:
+  Resources:
+    ComprasBucket:
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: campus-compras-${aws:accountId}-${aws:region}-${sls:stage}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
