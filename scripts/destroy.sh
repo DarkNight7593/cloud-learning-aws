@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+destroy() {
+  echo "Se eliminarán las instancias y sus discos, la red y las API. Se conservan DynamoDB y S3 con sus posibles costes."
+  read -r -p "Escribe $account/$STAGE para continuar: " confirmation
+  [[ $confirmation == "$account/$STAGE" ]] || fail "Cancelado"
+  for stack in sync-elasticsearch api-compras api-curso api-horario api-usuario api-org campus-infra; do
+    aws cloudformation delete-stack --stack-name "$stack-$STAGE"
+    aws cloudformation wait stack-delete-complete --stack-name "$stack-$STAGE"
+  done
+}
