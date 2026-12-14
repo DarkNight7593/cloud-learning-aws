@@ -9,7 +9,7 @@ load_config() {
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
       [[ -z "$key" || "$key" == '#'* ]] && continue
       case "$key" in
-        AWS_PROFILE|AWS_REGION|STAGE|FRONTEND_INSTANCE_TYPE|SEARCH_INSTANCE_TYPE|FRONTEND_INSTANCES|CERTIFICATE_ARN|PUBLIC_DOMAIN|REPOSITORY_URL|ALLOW_HTTP_DEMO)
+        AWS_PROFILE|AWS_REGION|STAGE|FRONTEND_INSTANCE_TYPE|SEARCH_INSTANCE_TYPE|FRONTEND_INSTANCES|ALLOW_HTTP_DEMO)
           export "$key=${value%$'\r'}" ;;
         *) fail "Variable desconocida. Revisa .env.example" ;;
       esac
@@ -17,7 +17,7 @@ load_config() {
   fi
   # 2. Aplica los valores predeterminados a los campos sin configurar.
   export AWS_REGION=${AWS_REGION:-us-east-1} STAGE=${STAGE:-dev}
-  export AWS_DEFAULT_REGION=$AWS_REGION AWS_PAGER="" WEB_ENABLED=no TLS=no
+  export AWS_DEFAULT_REGION=$AWS_REGION AWS_PAGER="" WEB_ENABLED=no
   export FRONTEND_INSTANCE_TYPE=${FRONTEND_INSTANCE_TYPE:-t4g.micro} SEARCH_INSTANCE_TYPE=${SEARCH_INSTANCE_TYPE:-t4g.small}
   export FRONTEND_INSTANCES=${FRONTEND_INSTANCES:-2}
   # 3. Valida el nombre del entorno y el número de instancias web.
@@ -25,11 +25,6 @@ load_config() {
   [[ $FRONTEND_INSTANCES =~ ^[12]$ ]] || fail "FRONTEND_INSTANCES admite 1 o 2"
   # La imagen de Ubuntu es ARM64 y los créditos estándar requieren instancias de ráfaga.
   [[ $FRONTEND_INSTANCE_TYPE == t4g.* && $SEARCH_INSTANCE_TYPE == t4g.* ]] || fail "La plantilla requiere instancias T4g con Ubuntu ARM64. Revisa .env.example"
-  # 4. Si hay certificado, exige el dominio y desactiva el modo HTTP de prueba.
-  if [[ -n ${CERTIFICATE_ARN:-} ]]; then
-    [[ -n ${PUBLIC_DOMAIN:-} ]] || fail "Configura PUBLIC_DOMAIN"
-    export TLS=yes ALLOW_HTTP_DEMO=false
-  fi
 }
 
 # Comprueba que Git, Node.js, Serverless y Python estén disponibles.
@@ -47,21 +42,27 @@ check_account() {
   echo "Cuenta $account · $AWS_REGION · $STAGE"
 }
 
-# Comprueba qué versión descargarán las instancias EC2 y cómo se accederá a la web.
+# Exige permiso explícito para publicar la demo sin cifrado.
+require_demo_http() {
+  [[ ${ALLOW_HTTP_DEMO:-false} == true ]] || fail "Usa ALLOW_HTTP_DEMO=true solo para pruebas HTTP con datos ficticios."
+}
+
+# Obtiene de origin el proyecto público que clonarán las EC2 por HTTPS.
 prepare_release() {
-  mkdir -p .build
-  # 1. Obtiene la URL de GitHub de la configuración o del remoto origin.
-  export REPOSITORY_URL=${REPOSITORY_URL:-$(git remote get-url origin)}
-  [[ $REPOSITORY_URL =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "Usa una URL pública HTTPS de GitHub"
-  # 2. Verifica que el commit local coincida con main y que no haya cambios pendientes.
+  local origin
+  origin=$(git remote get-url origin 2>/dev/null) || fail "Configura el remoto origin de GitHub."
+  origin=${origin%/}
+  origin=${origin%.git}
+  [[ $origin =~ ^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_-]+/[A-Za-z0-9_.-]+)$ ]] ||
+    fail "Usa un origin de GitHub público por HTTPS o SSH, sin tokens en la URL."
+  export DEPLOY_REPO=${BASH_REMATCH[2]}
+
+  # El código descargado debe coincidir con la copia local.
   DEPLOY_SHA=$(git rev-parse HEAD)
   export DEPLOY_SHA
-  [[ $(git ls-remote "$REPOSITORY_URL" refs/heads/main | cut -f1) == "$DEPLOY_SHA" ]] || fail "HEAD debe coincidir con main publicado"
   [[ -z $(git status --porcelain) ]] || fail "Usa una copia limpia para desplegar"
-  # 3. Exige HTTPS salvo que se haya habilitado la demo HTTP de forma explícita.
-  if [[ $TLS != yes && ${ALLOW_HTTP_DEMO:-false} != true ]]; then
-    fail "Configura HTTPS o habilita ALLOW_HTTP_DEMO=true solo para datos ficticios."
-  fi
+  [[ $(git ls-remote "https://github.com/$DEPLOY_REPO.git" refs/heads/main | cut -f1) == "$DEPLOY_SHA" ]] ||
+    fail "HEAD debe coincidir con main publicado"
 }
 
 # Comprueba que la pila pertenezca al proyecto y distingue su ausencia de un error de permisos.

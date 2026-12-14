@@ -34,6 +34,9 @@ case "$cmd" in
   # El despliegue parcial reutiliza la red que ya existe.
   api|streams)
     check_tools
+    if [[ $cmd == api && ( ${2:-all} == users || ${2:-all} == all ) ]]; then
+      require_demo_http
+    fi
     load_network
     if [[ $cmd == api ]]; then
       deploy_api "${2:-all}"
@@ -43,6 +46,7 @@ case "$cmd" in
   infra|all)
     # 5. Verifica las herramientas y que el código coincida con la rama main publicada.
     check_tools
+    require_demo_http
     prepare_release
     # 6. Prepara la red y el servidor de búsqueda. Con infra se salta al paso 10.
     deploy_infrastructure

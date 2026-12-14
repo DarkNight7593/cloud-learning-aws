@@ -37,7 +37,7 @@ Resources:
           apt-get -o Acquire::Retries=5 update
           apt-get install -y git docker.io docker-compose-v2 curl
           systemctl enable --now docker
-          git clone --no-checkout '${env:REPOSITORY_URL, ''}' /opt/campus
+          git clone --no-checkout 'https://github.com/${env:DEPLOY_REPO}.git' /opt/campus
           cd /opt/campus
           git checkout --detach '${env:DEPLOY_SHA, ''}'
           bash infrastructure/scripts/search-init.sh
@@ -83,7 +83,7 @@ Resources:
           apt-get -o Acquire::Retries=5 update
           apt-get install -y git docker.io docker-compose-v2 curl
           systemctl enable --now docker
-          git clone --no-checkout '${env:REPOSITORY_URL, ''}' /opt/campus
+          git clone --no-checkout 'https://github.com/${env:DEPLOY_REPO}.git' /opt/campus
           cd /opt/campus
           git checkout --detach '${env:DEPLOY_SHA, ''}'
           install -m 600 /dev/null /etc/campus.env
@@ -137,7 +137,7 @@ Resources:
           apt-get -o Acquire::Retries=5 update
           apt-get install -y git docker.io docker-compose-v2 curl
           systemctl enable --now docker
-          git clone --no-checkout '${env:REPOSITORY_URL, ''}' /opt/campus
+          git clone --no-checkout 'https://github.com/${env:DEPLOY_REPO}.git' /opt/campus
           cd /opt/campus
           git checkout --detach '${env:DEPLOY_SHA, ''}'
           install -m 600 /dev/null /etc/campus.env

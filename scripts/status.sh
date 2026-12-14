@@ -29,12 +29,8 @@ status() {
     return
   fi
 
-  # 3. Comprueba cada instancia y muestra la URL según la configuración de HTTPS.
+  # 3. Comprueba cada instancia y muestra la URL del balanceador.
   aws elbv2 describe-target-health --target-group-arn "$group" \
     --query 'TargetHealthDescriptions[*].[Target.Id,TargetHealth.State]' --output table
-  if [[ $TLS == yes ]]; then
-    echo "https://$PUBLIC_DOMAIN"
-  else
-    echo "http://$(output campus-infra Host)"
-  fi
+  echo "http://$(output campus-infra Host)"
 }

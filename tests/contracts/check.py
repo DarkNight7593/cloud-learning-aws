@@ -32,8 +32,7 @@ def templates():
 def fixture(template):
     lines = Path(".env.example").read_text(encoding="utf8").splitlines()
     values = dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
-    values.update(WEB_ENABLED="yes", TLS="yes",
-                  CERTIFICATE_ARN="arn:aws:acm:us-east-1:111122223333:certificate/ab123456-1234-1234-1234-ab1234567890")
+    values.update(WEB_ENABLED="yes", DEPLOY_REPO="example/cloud-learning-aws")
     raw = json.dumps(template).replace("${aws:region}", "us-east-1").replace("${aws:accountId}", "111122223333")
     raw = raw.replace("${sls:stage}", "dev").replace("${self:service}", "service")
     return re.sub(r"\$\{env:(\w+)[^}]*\}", lambda m: values.get(m[1], "demo"), raw)
@@ -95,7 +94,11 @@ def check_instance_profile():
     for name in ("Search", "FrontA", "FrontB"):
         assert instances[name]["Properties"]["IamInstanceProfile"] == {"Ref": "MachineProfile"}, name
     assert instances["FrontB"]["Condition"] == "SecondWeb"
-    pool = load("infrastructure/load-balancer.yml")["Resources"]["Pool"]
+    balancer = load("infrastructure/load-balancer.yml")["Resources"]
+    listeners = [r["Properties"] for r in balancer.values() if r["Type"].endswith("::Listener")]
+    assert [(r["Protocol"], r["Port"]) for r in listeners] == [("HTTP", 80)]
+    assert listeners[0]["DefaultActions"] == [{"Type": "forward", "TargetGroupArn": {"Ref": "Pool"}}]
+    pool = balancer["Pool"]
     targets = pool["Properties"]["Targets"]
     assert targets[0]["Id"] == {"Ref": "FrontA"}
     assert targets[1]["Fn::If"][:2] == ["SecondWeb", {"Id": {"Ref": "FrontB"}}]

@@ -10,8 +10,6 @@ provider:
   stackParameters:
   - ParameterKey: EnableFrontend
     ParameterValue: ${env:WEB_ENABLED}
-  - ParameterKey: EnableHttps
-    ParameterValue: ${env:TLS}
   - ParameterKey: WebCount
     ParameterValue: ${env:FRONTEND_INSTANCES}
 resources:
@@ -20,12 +18,6 @@ resources:
       Fn::Equals:
       - Ref: EnableFrontend
       - 'yes'
-    WithTLS:
-      Fn::And:
-      - Condition: WebEnabled
-      - Fn::Equals:
-        - Ref: EnableHttps
-        - 'yes'
     SecondWeb:
       Fn::And:
       - Condition: WebEnabled
@@ -37,11 +29,6 @@ resources:
       Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
       Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
     EnableFrontend:
-      Type: String
-      AllowedValues:
-      - 'yes'
-      - 'no'
-    EnableHttps:
       Type: String
       AllowedValues:
       - 'yes'
