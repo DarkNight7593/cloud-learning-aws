@@ -2,7 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "api-compras",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "En el campus se accede a estas rutas a través de /api. Las escrituras requieren X-Campus con valor web."
   },
   "components": {
     "securitySchemes": {
@@ -26,6 +27,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -47,10 +57,32 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "curso_id": {
+                    "type": "string"
+                  },
+                  "horario_id": {
+                    "type": "string"
+                  },
+                  "estado": {
+                    "type": "string",
+                    "enum": [
+                      "reservado",
+                      "inscrito",
+                      "cancelado"
+                    ]
+                  }
+                },
+                "required": [
+                  "curso_id",
+                  "horario_id",
+                  "estado"
+                ]
               }
             }
           }
@@ -69,11 +101,44 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
           {
             "session": []
+          }
+        ],
+        "description": "Para docentes y administradores se requiere curso_id. Solo se muestran inscripciones confirmadas.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "curso_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "estado",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reservado",
+                "inscrito",
+                "cancelado"
+              ]
+            },
+            "required": false
           }
         ]
       }
@@ -90,6 +155,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -111,10 +185,23 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "curso_id": {
+                    "type": "string"
+                  },
+                  "horario_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "curso_id",
+                  "horario_id"
+                ]
               }
             }
           }
@@ -133,6 +220,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -154,10 +250,19 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "curso_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "curso_id"
+                ]
               }
             }
           }

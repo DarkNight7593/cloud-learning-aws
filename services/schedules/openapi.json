@@ -2,7 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "api-horario",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "En el campus se accede a estas rutas a través de /api. Las escrituras requieren X-Campus con valor web."
   },
   "components": {
     "securitySchemes": {
@@ -26,6 +27,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -47,10 +57,45 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "curso_id": {
+                    "type": "string"
+                  },
+                  "dias": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Lunes",
+                        "Martes",
+                        "Miércoles",
+                        "Jueves",
+                        "Viernes",
+                        "Sábado",
+                        "Domingo"
+                      ]
+                    }
+                  },
+                  "inicio_hora": {
+                    "type": "string"
+                  },
+                  "fin_hora": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "curso_id",
+                  "dias",
+                  "inicio_hora",
+                  "fin_hora"
+                ]
               }
             }
           }
@@ -69,11 +114,30 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
           {
             "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "curso_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
           }
         ]
       }
@@ -90,11 +154,38 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
           {
             "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "curso_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "horario_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
           }
         ]
       }
@@ -111,6 +202,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -132,10 +232,49 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "horario_id": {
+                    "type": "string"
+                  },
+                  "curso_id": {
+                    "type": "string"
+                  },
+                  "dias": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Lunes",
+                        "Martes",
+                        "Miércoles",
+                        "Jueves",
+                        "Viernes",
+                        "Sábado",
+                        "Domingo"
+                      ]
+                    }
+                  },
+                  "inicio_hora": {
+                    "type": "string"
+                  },
+                  "fin_hora": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "horario_id",
+                  "curso_id",
+                  "dias",
+                  "inicio_hora",
+                  "fin_hora"
+                ]
               }
             }
           }
@@ -154,6 +293,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -175,10 +323,23 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "curso_id": {
+                    "type": "string"
+                  },
+                  "horario_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "curso_id",
+                  "horario_id"
+                ]
               }
             }
           }

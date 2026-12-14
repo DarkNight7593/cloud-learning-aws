@@ -27,7 +27,7 @@ case "$cmd" in
   admin|seed)
     export PYTHONPATH="$ROOT/services"
     python3 ingestion/main.py "$@" ;;
-  reindex) python3 scripts/reindex.py ;;
+  reindex) PYTHONPATH="$ROOT:$ROOT/services" python3 scripts/reindex.py ;;
   api|streams)
     check_tools
     load_network

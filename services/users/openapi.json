@@ -2,7 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "api-usuario",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "En el campus se accede a estas rutas a través de /api. Las escrituras requieren X-Campus con valor web."
   },
   "components": {
     "securitySchemes": {
@@ -26,6 +27,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "parameters": [
@@ -42,14 +52,55 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "tenant_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{2,31}$"
+                  },
+                  "rol": {
+                    "type": "string",
+                    "enum": [
+                      "alumno",
+                      "instructor"
+                    ]
+                  },
+                  "dni": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$"
+                  },
+                  "full_name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 10,
+                    "maxLength": 128,
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "rol",
+                  "dni",
+                  "full_name",
+                  "password"
+                ]
               }
             }
           }
-        }
+        },
+        "description": "El registro de estudiantes requiere tenant_id. Solo un administrador de la organización puede crear instructores.",
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/usuario/login": {
@@ -64,6 +115,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "parameters": [
@@ -80,10 +140,42 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "tenant_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{2,31}$"
+                  },
+                  "rol": {
+                    "type": "string",
+                    "enum": [
+                      "alumno",
+                      "instructor",
+                      "admin"
+                    ]
+                  },
+                  "dni": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 10,
+                    "maxLength": 128,
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "tenant_id",
+                  "rol",
+                  "dni",
+                  "password"
+                ]
               }
             }
           }
@@ -102,6 +194,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -121,16 +222,7 @@
               ]
             }
           }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/usuario/validar": {
@@ -145,6 +237,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -164,16 +265,7 @@
               ]
             }
           }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/usuario/listar": {
@@ -188,6 +280,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -209,10 +310,20 @@
           }
         ],
         "requestBody": {
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "rol": {
+                    "type": "string",
+                    "enum": [
+                      "alumno",
+                      "instructor"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -231,11 +342,44 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
           {
             "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dni",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "rol",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "alumno",
+                "instructor",
+                "admin"
+              ]
+            },
+            "required": true
           }
         ]
       }

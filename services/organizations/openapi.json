@@ -2,7 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "api-org",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "En el campus se accede a estas rutas a través de /api. Las escrituras requieren X-Campus con valor web."
   },
   "components": {
     "securitySchemes": {
@@ -26,6 +27,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "description": "Operación firmada mediante AWS IAM.",
@@ -43,10 +53,24 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "tenant_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{2,31}$"
+                  },
+                  "nombre": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tenant_id",
+                  "nombre"
+                ]
               }
             }
           }
@@ -65,6 +89,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         }
       }
@@ -81,6 +114,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -102,6 +144,15 @@
           },
           "403": {
             "description": "Permisos insuficientes"
+          },
+          "401": {
+            "description": "Sesión inválida o caducada"
+          },
+          "404": {
+            "description": "Registro no encontrado"
+          },
+          "409": {
+            "description": "Conflicto con el estado actual"
           }
         },
         "security": [
@@ -123,10 +174,19 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nombre"
+                ]
               }
             }
           }

@@ -3,12 +3,17 @@ import json
 import os
 import boto3
 
+from ingestion.main import provision
+
 
 def main():
     stage = os.environ["STAGE"]
     client = boto3.client("lambda")
     db = boto3.client("dynamodb")
     count = 0
+    for page in db.get_paginator("scan").paginate(TableName=stage+"-t_org"):
+        for row in page["Items"]:
+            provision(row["tenant_id"]["S"], row["nombre"]["S"])
     for page in db.get_paginator("scan").paginate(TableName=stage+"-t_curso", ProjectionExpression="tenant_id,curso_id"):
         for item in page["Items"]:
             event = {"eventName": "MODIFY", "dynamodb": {"NewImage": item, "SequenceNumber": str(count)}}

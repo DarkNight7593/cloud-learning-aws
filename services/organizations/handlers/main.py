@@ -24,6 +24,9 @@ def Lambda_CrearOrganizacion(data, headers, out):
         require(False, 503, "Error del buscador.")
     except (URLError, TimeoutError):
         require(False, 503, "Buscador en preparación.")
+    existing = table("org").get_item(Key={"tenant_id": tenant}, ConsistentRead=True).get("Item")
+    if existing:
+        return {"id": tenant, "nombre": existing["nombre"]}
     table("org").put_item(Item={"tenant_id": tenant, "nombre": name},
                           ConditionExpression="attribute_not_exists(tenant_id)")
     return {"id": tenant, "nombre": name}

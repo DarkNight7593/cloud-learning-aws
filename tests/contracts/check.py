@@ -74,6 +74,12 @@ def check():
             endpoints.update(documented)
     assert (count, tables, len(endpoints), consumers) == (32,6,24,3)
     assert exports == imports and len(exports) == 3
+    purchase = load("services/purchases/iam-standard.yml")
+    assert any("dynamodb:UpdateItem" in rule["Action"] and
+               any(resource.endswith("-t_horario") for resource in rule["Resource"])
+               for rule in purchase["role"]["statements"])
+    for config in Path("services").glob("*/serverless.yml"):
+        assert load(config)["provider"]["stackTags"]["Project"] == "cloud-learning-aws"
     print("OK: 32 handlers, 6 tablas, 24 operaciones OpenAPI y 3 streams enlazados")
     if "--lint" in sys.argv:
         import cfnlint

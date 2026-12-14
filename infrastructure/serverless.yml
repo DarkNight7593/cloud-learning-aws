@@ -6,36 +6,61 @@ provider:
     Project: cloud-learning-aws
   region: ${env:AWS_REGION, 'us-east-1'}
   stage: ${env:STAGE, 'dev'}
+  stackParameters:
+  - ParameterKey: EnvironmentMode
+    ParameterValue: ${env:AWS_MODE}
+  - ParameterKey: EnableFrontend
+    ParameterValue: ${env:WEB_ENABLED}
+  - ParameterKey: EnableHttps
+    ParameterValue: ${env:TLS}
+  - ParameterKey: WebCount
+    ParameterValue: ${env:FRONTEND_INSTANCES}
 resources:
 - Conditions:
     Standard:
       Fn::Equals:
-      - ${env:AWS_MODE, ''}
+      - Ref: EnvironmentMode
       - standard
     WebEnabled:
       Fn::Equals:
-      - ${env:WEB_ENABLED, ''}
+      - Ref: EnableFrontend
       - 'yes'
     WithTLS:
       Fn::And:
+      - Condition: WebEnabled
       - Fn::Equals:
-        - ${env:WEB_ENABLED, ''}
-        - 'yes'
-      - Fn::Equals:
-        - ${env:TLS, ''}
+        - Ref: EnableHttps
         - 'yes'
     SecondWeb:
       Fn::And:
+      - Condition: WebEnabled
       - Fn::Equals:
-        - ${env:WEB_ENABLED, ''}
-        - 'yes'
-      - Fn::Equals:
-        - ${env:FRONTEND_INSTANCES, ''}
+        - Ref: WebCount
         - '2'
   Parameters:
     UbuntuImage:
       Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
       Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    EnvironmentMode:
+      Type: String
+      AllowedValues:
+      - academy
+      - standard
+    EnableFrontend:
+      Type: String
+      AllowedValues:
+      - 'yes'
+      - 'no'
+    EnableHttps:
+      Type: String
+      AllowedValues:
+      - 'yes'
+      - 'no'
+    WebCount:
+      Type: String
+      AllowedValues:
+      - '1'
+      - '2'
 - ${file(./network.yml)}
 - ${file(./security.yml)}
 - ${file(./iam.yml)}

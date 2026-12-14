@@ -7,7 +7,7 @@ service() (
     *) fail "Servicio desconocido: $name" ;;
   esac
   stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
-  verify_stack "$stack" || true
+  if [[ $2 == deploy ]]; then verify_stack "$stack" || true; fi
   mkdir -p "$ROOT/.build"
   dest=$(mktemp -d "$ROOT/.build/$name.XXXXXX")
   cp services/"$name"/*.yml "$dest/"
@@ -17,14 +17,18 @@ service() (
     cp -R services/shared/python "$dest/shared/"
   else
     stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
-  verify_stack "$stack" || true
+  if [[ $2 == deploy ]]; then verify_stack "$stack" || true; fi
   mkdir -p "$dest/$name" "$dest/shared"
     cp -R services/shared/node "$dest/shared/"
     cp -R services/"$name"/handlers "$dest/$name/"
     if [[ $name != streams ]]; then cp services/"$name"/openapi.json "$dest/$name/"; fi
   fi
   cd "$dest"
-  serverless "$2" --stage "$STAGE" --region "$AWS_REGION"
+  if [[ $2 == inspect ]]; then
+    printf '%s\n' "$dest"
+  else
+    serverless "$2" --stage "$STAGE" --region "$AWS_REGION"
+  fi
 )
 
 deploy_api() {

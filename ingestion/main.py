@@ -30,7 +30,6 @@ def insert(name, item, field):
 
 
 def provision(tenant, name):
-    existing = table("org").get_item(Key={"tenant_id": tenant}, ConsistentRead=True).get("Item")
     body = {"tenant_id": tenant, "nombre": name}
     for _ in range(60):
         if LOCAL:
@@ -48,7 +47,7 @@ def provision(tenant, name):
             response = json.load(result["Payload"])
             if response.get("statusCode") == 422:
                 raise RuntimeError("Capacidad agotada. Revisa MAX_TENANTS en el servidor de búsqueda.")
-            if response.get("statusCode") == 200 or (existing and response.get("statusCode") == 409):
+            if response.get("statusCode") == 200:
                 return
         time.sleep(3)
     raise RuntimeError("No se pudo preparar la organización " + tenant)
