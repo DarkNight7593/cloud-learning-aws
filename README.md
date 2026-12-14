@@ -4,7 +4,7 @@ Plataforma educativa multiorganización para publicar cursos, reservar horarios 
 
 **32 funciones Lambda · 5 API REST · 6 tablas DynamoDB · 3 consumidores de eventos**
 
-[Arquitectura](docs/architecture.md) · [Despliegue en AWS](docs/deployment.md) · [Modelo de datos](docs/database.md) · [Acceso y perfiles](docs/authentication.md) · [Demo local](docs/local.md) · [Pruebas realizadas](docs/verification.md)
+[Arquitectura](docs/architecture.md) · [Despliegue en AWS](docs/deployment.md) · [Modelo de datos](docs/database.md) · [Acceso y perfiles](docs/authentication.md) · [Demo local](docs/local.md)
 
 ## Arquitectura en AWS
 
@@ -41,7 +41,7 @@ Los cambios de cursos y horarios reconstruyen el [documento de búsqueda](servic
 
 ## Despliegue en AWS
 
-La [infraestructura](infrastructure) se define con Serverless Framework y CloudFormation. Las instancias EC2 instalan Docker y descargan la versión publicada en GitHub. Los comandos requieren Bash, una sesión de AWS, Serverless Framework v4 autenticado y una copia limpia de la rama pública `main`.
+El [script de despliegue](deploy.sh) coordina la [infraestructura](infrastructure) y los servicios con Serverless Framework y CloudFormation. Las instancias EC2 instalan Docker y descargan la versión publicada en GitHub. Los comandos requieren Bash, una sesión de AWS, Serverless Framework v4 autenticado y una copia limpia de la rama pública `main`.
 
 ```bash
 cp .env.example .env
