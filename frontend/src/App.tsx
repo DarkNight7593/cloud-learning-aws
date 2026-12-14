@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Network, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { enviarDatos, nombres, roles, type Perfil } from './modelo'
 import Admin from './Admin'
 import Instructor from './Instructor'
 import Estudiante from './Estudiante'
 import Acceso from './Acceso'
-import Arquitectura from './Arquitectura'
 import './campus.css'
 import '@fontsource-variable/dm-sans'
 
@@ -21,13 +20,12 @@ function Portal({ usuario }: { usuario: Perfil }) {
 // Gestiona la sesión y la navegación común a los tres perfiles.
 export default function App() {
   const [usuario, cambiar] = useState<Perfil | null>()
-  const [arquitectura, mostrar] = useState(false)
   const [error, informar] = useState('')
 
   // Recupera la sesión al iniciar y escucha los avisos de caducidad.
   useEffect(() => {
-    // Cierra la vista de arquitectura y regresa a la pantalla de acceso.
-    const salir = () => { cambiar(null); mostrar(false) }
+    // Vuelve a la pantalla de acceso cuando caduca la sesión.
+    const salir = () => cambiar(null)
     window.addEventListener('sesion-finalizada', salir)
     enviarDatos<Perfil | null>('/usuario/validar').then(cambiar).catch(salir)
     return () => window.removeEventListener('sesion-finalizada', salir)
@@ -45,19 +43,15 @@ export default function App() {
   return <div className="pagina">
     <header>
       <div className="marca"><img alt="" src="/icon.svg"/>Cloud Learning</div>
-      <div className="controles">
-        <button className="ver-arquitectura" onClick={() => mostrar(true)} aria-label="Arquitectura AWS">
-          <Network size={18}/><span>Arquitectura </span>AWS
-        </button>
-        {usuario && <>
-          <div className="cuenta"><small>{nombres[usuario.tenant] || usuario.tenant} · {roles[usuario.rol]}</small>
-            <b>{usuario.full_name}</b></div>
-          <button aria-label="Cerrar sesión" title="Cerrar sesión" onClick={cerrar}><LogOut size={19}/></button>
-        </>}
-      </div>
+      {usuario && <div className="controles">
+        <div className="cuenta">
+          <small>{nombres[usuario.tenant] || usuario.tenant} · {roles[usuario.rol]}</small>
+          <b>{usuario.full_name}</b>
+        </div>
+        <button aria-label="Cerrar sesión" title="Cerrar sesión" onClick={cerrar}><LogOut size={19}/></button>
+      </div>}
     </header>
     {error && <p role="alert">{error}</p>}
-    {arquitectura && <Arquitectura cerrar={() => mostrar(false)} cuenta={usuario?.tenant}/>}
     {usuario === undefined && <main>Abriendo el campus…</main>}
     {usuario === null && <Acceso entrar={cambiar}/>}
     {usuario && <Portal usuario={usuario}/>}

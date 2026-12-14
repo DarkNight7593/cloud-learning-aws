@@ -20,6 +20,7 @@ async function run() {
     // Comprueba que la página quepa en la pantalla y guarda la captura si se solicita.
     const shot = async name => {
       await page.evaluate(() => document.fonts.ready)
+      assert.equal(await btn('Arquitectura AWS').count(), 0, name)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,name)
       if (process.env.CAPTURE === 'yes') {
         fs.mkdirSync('docs/images',{recursive:true})
