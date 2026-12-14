@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Network, LogOut } from 'lucide-react'
 import { nombres, roles, solicitar, type Perfil } from './modelo'
+import Admin from './Admin'
 import Instructor from './Instructor'
 import Estudiante from './Estudiante'
 import Acceso from './Acceso'
@@ -45,7 +46,7 @@ export default function App() {
     {error && <p role="alert">{error}</p>}
     {arquitectura && <Arquitectura cerrar={() => mostrar(false)} cuenta={usuario?.tenant}/>}
     {usuario === undefined ? <main>Abriendo el campus…</main> : usuario ?
-      usuario.rol === 'alumno' ? <Estudiante org={usuario.tenant} rol="alumno"/> : usuario.rol === 'instructor' ? <Instructor/> : <main>Bienvenido, {usuario.full_name}</main>
+      usuario.rol === 'alumno' ? <Estudiante org={usuario.tenant} rol="alumno"/> : usuario.rol === 'instructor' ? <Instructor/> : <Admin/>
       : <Acceso entrar={cambiar}/>}
   </div>
 }
