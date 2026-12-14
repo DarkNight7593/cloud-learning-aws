@@ -5,12 +5,15 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const base = 'http://127.0.0.1:' + (process.env.PORT || '4173') + '/api/'
 const tenant_id = 'udemy'
 const password = 'CampusLocal!2026'
+// Genera un identificador ficticio de ocho dígitos para las pruebas.
 const id = () => String(randomInt(30000000, 89999999))
+// Prepara una cuenta de prueba con la institución y el perfil indicados.
 const account = (rol, dni, full_name) => ({ tenant_id, rol, dni, password, full_name })
 
-// Cada cliente conserva su propia cookie durante todo el recorrido.
+// Crea un cliente de prueba que mantiene su propia cookie de sesión.
 function client() {
   let cookie = ''
+  // Envía una petición y comprueba que la API devuelva el código esperado.
   return async (path, data, expected = 200, method = data ? 'POST' : 'GET') => {
     const response = await fetch(base + path, {
       method,
@@ -25,7 +28,7 @@ function client() {
   }
 }
 
-// Los índices y las exportaciones se actualizan después de la escritura.
+// Espera con un límite de tiempo a que los consumidores reflejen el cambio.
 async function eventually(action) {
   for (let attempt = 0; attempt < 30; attempt++) {
     if (await action()) return
@@ -88,7 +91,9 @@ await eventually(async () => {
 console.log('OK · instructor responsable, horarios sin solapamiento y búsqueda tras el stream')
 
 const enrollment = { curso_id, horario_id, estado: 'reservado' }
+// Consulta los estudiantes confirmados del curso de prueba.
 const enrolled = async () => (await teacher('compra/listar?curso_id=' + curso_id)).compras
+// Cuenta los objetos de compras de la institución en S3 local.
 const count = async () => (await student('arquitectura')).objetos
 const before = await count()
 await student('compra/comprar', enrollment)

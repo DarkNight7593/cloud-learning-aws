@@ -8,12 +8,14 @@ type Props = Edicion & {
   guardar: (mensaje: string) => void
 }
 
+// Elige el título, la ruta y el aviso según la operación del formulario.
 function operacion({ curso, turno }: Edicion) {
   if (turno) return { titulo: 'Añadir horario', ruta: '/horario/crear', aviso: 'Horario añadido.' }
   if (curso) return { titulo: 'Editar curso', ruta: '/curso/modificar', aviso: 'Curso actualizado.' }
   return { titulo: 'Crear curso', ruta: '/curso/crear', aviso: 'Curso creado. Añade un horario para publicarlo.' }
 }
 
+// Convierte los campos del formulario en datos de curso o de horario.
 function datosFormulario(form: FormData, turno?: boolean) {
   const campos = Object.fromEntries(form)
   if (turno) return { ...campos, dias: form.getAll('dias') }
@@ -21,12 +23,14 @@ function datosFormulario(form: FormData, turno?: boolean) {
   return { ...campos, precio: Number(campos.precio), modulos }
 }
 
+// Muestra el formulario para crear o editar un curso o añadirle un horario.
 export function Editor({ curso, turno, cerrar, guardar }: Props) {
   const [error, setError] = useState('')
   const [ocupado, enviar] = useState(false)
   const { titulo, ruta, aviso } = operacion({ curso, turno })
   const etiqueta = turno ? 'Guardar horario' : 'Guardar curso'
 
+  // Envía los datos a la API y comunica el resultado al panel docente.
   async function procesar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const datos = datosFormulario(new FormData(e.currentTarget), turno)

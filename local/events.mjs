@@ -19,6 +19,7 @@ const fallos = new Set()
 
 const inicializados = new Set()
 
+// Lee todas las páginas de una tabla para reconstruir el estado local.
 async function recorrer(TableName) {
   const filas = []
   let cursor
@@ -30,6 +31,7 @@ async function recorrer(TableName) {
   return filas
 }
 
+// Abre la lectura de un segmento del stream o la reanuda desde la última secuencia.
 async function abrirLectura(arn, shardId, secuencia, recuperar) {
   const inicio = { ShardIteratorType: recuperar ? 'TRIM_HORIZON' : 'LATEST' }
   if (secuencia) {
@@ -42,6 +44,7 @@ async function abrirLectura(arn, shardId, secuencia, recuperar) {
   return resultado.ShardIterator
 }
 
+// Entrega el evento al consumidor y actualiza la actividad de la institución.
 async function procesar(tipo, record) {
   const result = await consumidores[tipo].handler({ Records: [record] }, { s3, bucket })
   if (result.batchItemFailures.length) throw new Error('Evento pendiente')
@@ -55,6 +58,7 @@ async function procesar(tipo, record) {
   ultimos.set(tenant, registro)
 }
 
+// Lee lotes de un segmento y reintenta los eventos pendientes ante un fallo.
 async function leer(tipo, arn, shard) {
   const clave = tipo + shard.ShardId
   let recuperar = false
@@ -91,6 +95,7 @@ async function leer(tipo, arn, shard) {
   }
 }
 
+// Prepara S3 y el índice local antes de conectar los tres consumidores.
 export async function conectarEventos() {
   try {
     await s3.send(new CreateBucketCommand({ Bucket: bucket }))
@@ -113,12 +118,13 @@ export async function conectarEventos() {
   if (inicializados.size < tipos.length) throw new Error('Faltan suscripciones de DynamoDB Streams')
 }
 
+// Devuelve la actividad de la institución y el estado de los consumidores locales.
 export async function resumen(tenant) {
   const { KeyCount } = await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: tenant + '/' }))
   return { eventos: ultimos.get(tenant) || {}, objetos: KeyCount, consumidores: inicializados.size, fallos: fallos.size }
 }
 
-// Solo para pruebas internas en el contenedor. No se expone lectura de objetos a los alumnos.
+// Lee el JSON de una compra de S3 para las pruebas internas del contenedor.
 export async function objeto(Key) {
   const { Body } = await s3.send(new GetObjectCommand({ Bucket: bucket, Key }))
   return JSON.parse(await Body.transformToString())

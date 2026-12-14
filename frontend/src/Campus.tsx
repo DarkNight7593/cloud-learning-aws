@@ -1,3 +1,4 @@
+// Dibuja la ilustración del campus que comparten el acceso y el catálogo.
 export default function Campus() {
   return <svg className="campus" viewBox="0 0 510 260" aria-hidden="true" fill="none">
     <defs>

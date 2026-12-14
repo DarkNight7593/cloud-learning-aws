@@ -2,6 +2,7 @@ const { S3Client, DeleteObjectCommand, PutObjectCommand } = require('@aws-sdk/cl
 const { exportarCompra } = require('./exportarCompra')
 const { imagen } = require('./eventos')
 
+// Escribe o elimina el archivo JSON de la compra en S3.
 async function guardar(s3, Bucket, item, eliminar) {
   const { tenant_id_dni_estado: clave, curso_id } = item
   if (!clave || !curso_id) throw new Error('Compra sin clave')
@@ -14,6 +15,7 @@ async function guardar(s3, Bucket, item, eliminar) {
 }
 
 exports.guardar = guardar
+// Procesa los cambios de compras y retira el archivo de los registros eliminados.
 exports.handler = require('./eventos').batch(async (record, context) => {
   const s3 = context?.s3 || new S3Client({})
   await guardar(s3, context?.bucket || process.env.BUCKET_COMPRAS, imagen(record), record.eventName === 'REMOVE')

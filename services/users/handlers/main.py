@@ -10,11 +10,13 @@ from shared.python.http_api import (
     document, endpoint, pages, profile, require, session, session_key, table, tenant_id, text,
 )
 
+# Entrega el contrato OpenAPI de usuarios.
 Lambda_Doc = document(__file__)
 SESSION_SECONDS = 3600
 MEMBER_ROLES = ("alumno", "instructor")
 
 
+# Forma la clave de la cuenta con la institución, el perfil y el DNI.
 def identity(data, tenant):
     role = data.get("rol")
     dni = text(data.get("dni"), 8)
@@ -22,17 +24,20 @@ def identity(data, tenant):
     return {"tenant_id_rol": f"{tenant}#{role}", "dni": dni}
 
 
+# Comprueba que la contraseña tenga entre 10 y 128 caracteres.
 def password(data):
     value = data.get("password")
     require(isinstance(value, str) and 10 <= len(value) <= 128, 400, "Usa de 10 a 128 caracteres.")
     return value
 
 
+# Escribe o elimina la cookie de sesión según su duración.
 def cookie(out, value="", duration=0):
     secure = "" if os.getenv("ALLOW_HTTP_DEMO") == "true" else "; Secure"
     out["Set-Cookie"] = f"campus={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={duration}{secure}"
 
 
+# Registra estudiantes y permite al administrador dar de alta instructores.
 @endpoint
 def Lambda_CrearUsuario(data, headers, out):
     role = data.get("rol")
@@ -53,6 +58,7 @@ def Lambda_CrearUsuario(data, headers, out):
     return publico(user)
 
 
+# Verifica las credenciales, guarda la sesión y envía su cookie.
 @endpoint
 def Lambda_LoginUsuario(data, headers, out):
     tenant = tenant_id(data)
@@ -69,6 +75,7 @@ def Lambda_LoginUsuario(data, headers, out):
     return {**publico(user), "tenant": tenant}
 
 
+# Revoca la sesión en DynamoDB y borra la cookie del navegador.
 @endpoint
 def Lambda_Logout(data, headers, out):
     item = session(headers)
@@ -78,12 +85,14 @@ def Lambda_Logout(data, headers, out):
     return {"ok": True}
 
 
+# Devuelve el perfil y la institución de la sesión activa.
 @endpoint
 def Lambda_ValidarTokenAcceso(data, headers, out):
     user = profile(headers)
     return {**publico(user), "tenant": user["tenant_id"]}
 
 
+# Lista estudiantes e instructores de la institución del administrador.
 @endpoint
 def Lambda_ListarUsuario(data, headers, out):
     tenant = profile(headers, admin=True)["tenant_id"]
@@ -101,6 +110,7 @@ def Lambda_ListarUsuario(data, headers, out):
     return members
 
 
+# Busca una cuenta por perfil y DNI dentro de la institución del administrador.
 @endpoint
 def Lambda_BuscarUsuario(data, headers, out):
     user = profile(headers, admin=True)

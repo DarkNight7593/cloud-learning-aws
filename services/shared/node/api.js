@@ -4,6 +4,7 @@ const { get, check, Problem } = require('./db')
 const sessionCookie = /(?:^|;\s*)campus=([a-z][a-z0-9-]{2,31})\.([a-f0-9]{64})(?:;|$)/
 const conflicts = ['TransactionCanceledException', 'ConditionalCheckFailedException']
 
+// Valida la cookie y recupera el perfil de una sesión vigente.
 async function authenticate(headers) {
   const match = sessionCookie.exec(headers.cookie || '')
   check(match, 401, 'Inicia sesión.')
@@ -17,6 +18,7 @@ async function authenticate(headers) {
   return { tenant, rol: user.rol, full_name: user.full_name, dni: user.dni }
 }
 
+// Lee los datos de la petición y valida la institución y los identificadores.
 function requestData(event, tenant) {
   let data = event.queryStringParameters || {}
   if (event.httpMethod !== 'GET') {
@@ -35,6 +37,7 @@ function requestData(event, tenant) {
   return data
 }
 
+// Construye una respuesta JSON que el navegador no debe almacenar en caché.
 function response(statusCode, data) {
   return {
     statusCode,
@@ -43,6 +46,7 @@ function response(statusCode, data) {
   }
 }
 
+// Traduce errores de validación, conflictos y fallos internos a respuestas HTTP.
 function failure(error) {
   if (error instanceof Problem) return response(error.status, { error: error.message })
   if (conflicts.includes(error.name)) {
@@ -52,8 +56,9 @@ function failure(error) {
   return response(500, { error: 'No se pudo completar la operación.' })
 }
 
-// API Gateway y la demo entregan el mismo contrato a los controladores.
+// Prepara un controlador con autenticación y manejo común de errores.
 function endpoint(action) {
+  // Valida la solicitud antes de pasar el usuario y los datos a la operación.
   return async event => {
     try {
       const headers = {}
@@ -70,5 +75,6 @@ function endpoint(action) {
   }
 }
 
+// Crea el controlador que devuelve el contrato OpenAPI del servicio.
 const docs = spec => async () => response(200, spec)
 module.exports = { endpoint, docs }

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { randomInt, randomUUID } = require('node:crypto')
 
+// Recorre los tres portales en Chrome y comprueba los flujos principales.
 async function run() {
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true })
   try {
@@ -10,11 +11,13 @@ async function run() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, locale: 'es-PE' })
     page.setDefaultTimeout(20000)
     page.on('pageerror', e => issues.push(e.message))
+    // Registra errores HTTP salvo la comprobación inicial de sesión sin autenticar.
     page.on('response', r => {
       if (r.status() >= 400 && !r.url().endsWith('/usuario/validar')) issues.push(r.url()+' '+r.status())
     })
+    // Localiza el botón por su nombre accesible exacto.
     const btn = name => page.getByRole('button',{ name, exact:true })
-    // También validamos el ancho cuando no se guardan capturas.
+    // Comprueba que la página quepa en la pantalla y guarda la captura si se solicita.
     const shot = async name => {
       await page.evaluate(() => document.fonts.ready)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,name)
@@ -23,6 +26,7 @@ async function run() {
         await page.screenshot({path:'docs/images/'+name+'.png', animations:'disabled'})
       }
     }
+    // Entra en Udemy con el perfil de prueba elegido y espera a que se abra la sesión.
     const login = async role => {
       await page.getByLabel('Institución').selectOption('udemy')
       await btn(role).click()

@@ -9,6 +9,7 @@ type Props = {
   guardar: (aviso: string) => void
 }
 
+// Presenta el contenido del curso, sus horarios y las acciones disponibles para el perfil.
 export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const matricula = rol === 'alumno' ? curso.matriculas[0] : undefined
@@ -17,12 +18,14 @@ export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
   const horarios = matricula ? [turno] : curso.horarios
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
+  // Abre el detalle como diálogo modal y lo cierra al retirar el componente.
   useEffect(() => {
     const elemento = dialogo.current!
     elemento.showModal()
     return () => elemento.close()
   }, [])
 
+  // Envía la edición del horario o el cambio de estado de la matrícula.
   async function enviar(accion: 'reservado' | 'inscrito' | 'cancelado' | 'editado') {
     const mensaje = {
       reservado: 'Reserva guardada. Puedes confirmar tu inscripción en Mis cursos.',

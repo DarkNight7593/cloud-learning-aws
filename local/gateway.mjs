@@ -17,6 +17,7 @@ for (const name of ['courses', 'schedules', 'purchases']) {
 }
 routes.set('GET /arquitectura', endpoint(user => resumen(user.tenant)))
 await conectarEventos()
+// Adapta cada petición HTTP local al formato que reciben las Lambdas de Node.js.
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local')
   if (url.pathname === '/health') return res.end('ok')

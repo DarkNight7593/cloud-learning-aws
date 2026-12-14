@@ -9,6 +9,7 @@ import Arquitectura from './Arquitectura'
 import './campus.css'
 import '@fontsource-variable/dm-sans'
 
+// Selecciona la pantalla que corresponde al perfil de la sesión.
 function Portal({ usuario }: { usuario: Perfil }) {
   switch (usuario.rol) {
     case 'alumno': return <Estudiante org={usuario.tenant}/>
@@ -17,18 +18,22 @@ function Portal({ usuario }: { usuario: Perfil }) {
   }
 }
 
+// Gestiona la sesión y la navegación común a los tres perfiles.
 export default function App() {
   const [usuario, cambiar] = useState<Perfil | null>()
   const [arquitectura, mostrar] = useState(false)
   const [error, informar] = useState('')
 
+  // Recupera la sesión al iniciar y escucha los avisos de caducidad.
   useEffect(() => {
+    // Cierra la vista de arquitectura y regresa a la pantalla de acceso.
     const salir = () => { cambiar(null); mostrar(false) }
     window.addEventListener('sesion-finalizada', salir)
     enviarDatos<Perfil | null>('/usuario/validar').then(cambiar).catch(salir)
     return () => window.removeEventListener('sesion-finalizada', salir)
   }, [])
 
+  // Pide al servidor que revoque la sesión antes de salir del campus.
   async function cerrar() {
     try {
       await enviarDatos('/usuario/logout')

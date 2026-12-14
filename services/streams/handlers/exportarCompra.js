@@ -1,4 +1,4 @@
-// Mantiene el formato de exportación independiente de las claves de DynamoDB.
+// Selecciona los campos que se guardan en S3 y normaliza las fechas y las horas.
 function exportarCompra(item) {
   const {
     curso_id,
@@ -35,12 +35,14 @@ function exportarCompra(item) {
   };
 }
 
+// Convierte la hora a HH:MM:00 o devuelve null si falta el formato esperado.
 function normalizarHora(h) {
   if (typeof h !== 'string') return null;
   const m = h.match(/^\d{2}:\d{2}/);
   return m ? `${m[0]}:00` : null;
 }
 
+// Extrae la fecha en formato AAAA-MM-DD o devuelve null si falta.
 function normalizarFecha(f) {
   if (typeof f !== 'string') return null;
   const match = f.match(/^\d{4}-\d{2}-\d{2}/); // formato YYYY-MM-DD

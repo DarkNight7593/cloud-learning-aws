@@ -3,11 +3,13 @@ const { check, get, transact, put, remove, table } = require('../../shared/node/
 const { course, managedCourse, scheduleKey, schedules, purchases, updatePurchase } = require('../../shared/node/domain')
 const { endpoint, docs } = require('../../shared/node/api')
 
+// Entrega el contrato OpenAPI de horarios.
 exports.Lambda_Doc = docs(require('../openapi.json'))
 
 const weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const time = /^([01]\d|2[0-3]):[0-5]\d$/
 
+// Comprueba los días de clase y que la hora de inicio sea anterior a la de fin.
 function validateSlot({ dias, inicio_hora, fin_hora }) {
   check(Array.isArray(dias) && dias.length > 0)
   check(dias.every(day => weekdays.includes(day)) && new Set(dias).size === dias.length)
@@ -15,6 +17,7 @@ function validateSlot({ dias, inicio_hora, fin_hora }) {
     400, 'Revisa la hora inicial y final.')
 }
 
+// Detecta si dos turnos distintos coinciden en día y franja horaria.
 function overlaps(slot, other) {
   if (slot.horario_id === other.horario_id) return false
   const sameDay = slot.dias.some(day => other.dias.includes(day))
@@ -22,8 +25,8 @@ function overlaps(slot, other) {
   return sameDay && slot.inicio_hora < other.fin_hora && slot.fin_hora > other.inicio_hora
 }
 
+// Prepara un cambio de días y horas que conserva el contador de plazas ocupadas.
 function updateSlot(key, fields) {
-  // Cambiar solo las horas y los días preserva las reservas concurrentes.
   return {
     Update: {
       TableName: table('horario'),
@@ -35,6 +38,7 @@ function updateSlot(key, fields) {
   }
 }
 
+// Valida el turno y guarda sus cambios junto con los de las compras vinculadas.
 async function save(user, data, creating) {
   const item = await managedCourse(user, data.curso_id)
   validateSlot(data)
@@ -67,8 +71,10 @@ async function save(user, data, creating) {
   return row
 }
 
+// Lista los turnos de un curso de la institución.
 exports.Lambda_ListarHorario = endpoint(async (user, data) => schedules(await course(user, data.curso_id)))
 
+// Busca un turno concreto por curso y horario.
 exports.Lambda_BuscarHorario = endpoint(async (user, { curso_id, horario_id }) => {
   check(curso_id && horario_id)
   const row = await get('horario', scheduleKey(user.tenant, curso_id, horario_id))
@@ -76,9 +82,12 @@ exports.Lambda_BuscarHorario = endpoint(async (user, { curso_id, horario_id }) =
   return row
 })
 
+// Añade un turno nuevo al curso.
 exports.Lambda_CrearHorario = endpoint((user, data) => save(user, data, true))
+// Modifica un turno existente y actualiza sus reservas e inscripciones.
 exports.Lambda_ModiHorario = endpoint((user, data) => save(user, data, false))
 
+// Elimina el turno solo si no tiene reservas ni inscripciones activas.
 exports.Lambda_EliminarHorario = endpoint(async (user, { curso_id, horario_id }) => {
   const item = await managedCourse(user, curso_id)
   check(horario_id)

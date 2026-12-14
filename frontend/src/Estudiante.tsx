@@ -8,6 +8,7 @@ import Portada from './Portada'
 
 const opciones = ['Relevancia', 'Menor precio', 'Mayor precio', 'Nombre A–Z']
 
+// Devuelve los filtros de categorías disponibles en los catálogos de ejemplo.
 function categoriasLocales(org: string) {
   if (enAWS) return []
   if (org === 'udemy') return ['Programación', 'Datos e IA', 'Cloud y DevOps', 'Negocios y diseño']
@@ -15,6 +16,7 @@ function categoriasLocales(org: string) {
   return []
 }
 
+// Organiza la búsqueda de cursos, el carrito y las inscripciones del estudiante.
 export default function Estudiante({ org }: { org: string }) {
   const [carrito, abrir] = useState(false)
   const [procesando, procesar] = useState(false)
@@ -34,6 +36,7 @@ export default function Estudiante({ org }: { org: string }) {
   const [cargando, setCargando] = useState(true)
   const buscador = useRef<HTMLInputElement>(null)
 
+  // Consulta las reservas pendientes y abre el carrito con los datos actuales.
   async function abrirCarrito() {
     alertar('')
     try {
@@ -43,6 +46,7 @@ export default function Estudiante({ org }: { org: string }) {
     } catch (e) { setError((e as Error).message) }
   }
 
+  // Confirma las reservas una a una y actualiza la lista de cursos del estudiante.
   async function confirmar() {
     procesar(true)
     try {
@@ -60,9 +64,10 @@ export default function Estudiante({ org }: { org: string }) {
     finally { procesar(false); actualizar(v => v+1) }
   }
 
+  // Espera una pausa al escribir y cancela las búsquedas que ya no corresponden al texto.
   useEffect(() => {
-    // Descarta búsquedas anteriores cuando el estudiante sigue escribiendo.
     const controller = new AbortController()
+    // La primera carga es inmediata. Las búsquedas esperan 220 ms.
     const timer = setTimeout(async () => {
       setCargando(true)
       setError('')
@@ -78,7 +83,9 @@ export default function Estudiante({ org }: { org: string }) {
     return () => { clearTimeout(timer); controller.abort() }
   }, [consulta, version])
 
+  // Activa el atajo de búsqueda mientras la pantalla del estudiante está abierta.
   useEffect(() => {
+    // Lleva el foco al buscador al pulsar / si no hay un diálogo abierto.
     function enfocar(e: KeyboardEvent) {
       if (e.key === '/' && e.target !== buscador.current && !document.querySelector('dialog[open]')) {
         e.preventDefault()
@@ -96,6 +103,7 @@ export default function Estudiante({ org }: { org: string }) {
     categorias.push('Institucional')
   }
 
+  // Filtra los cursos por matrícula, precio máximo, fecha de inicio y categoría.
   const visibles = cursos.filter(curso => {
     if (propios && !curso.matriculas.length) return false
     if (maximo && curso.precio > Number(maximo)) return false
@@ -106,24 +114,28 @@ export default function Estudiante({ org }: { org: string }) {
   if (orden === 2) visibles.sort((a, b) => b.precio - a.precio)
   if (orden === 3) visibles.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
+  // Oculta el aviso después de seis segundos y cancela el temporizador si cambia.
   useEffect(() => {
     if (!aviso) return
     const timer = setTimeout(() => setAviso(''), 6000)
     return () => clearTimeout(timer)
   }, [aviso])
 
+  // Indica si la consulta falló, sigue en curso o ya tiene resultados.
   function resumenResultados() {
     if (error) return 'Catálogo no disponible'
     if (cargando) return 'Buscando cursos…'
     return visibles.length === 1 ? '1 curso' : visibles.length + ' cursos'
   }
 
+  // Explica por qué la vista actual no muestra cursos.
   function mensajeVacio() {
     if (propios && !consulta && filtro === 'Todos') return 'Aún no reservaste un curso'
     if (!cursos.length && !consulta) return 'Aún no hay cursos publicados'
     return 'No encontramos cursos con esos filtros'
   }
 
+  // Alterna entre el catálogo y los cursos propios y restablece los filtros.
   function cambiarVista(misCursos: boolean) {
     fijar(''); fecha('')
     setPropios(misCursos)

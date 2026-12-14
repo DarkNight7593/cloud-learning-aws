@@ -7,6 +7,7 @@ import './gestion.css'
 
 const sections = { Cursos: BookOpen, Horarios: CalendarDays, Estudiantes: UsersRound }
 
+// Reúne los cursos, horarios y estudiantes a cargo del instructor.
 export default function Instructor() {
   const [courses, setCourses] = useState<Curso[]>([])
   const [loading, setLoading] = useState(true)
@@ -17,6 +18,7 @@ export default function Instructor() {
   const [detail, show] = useState<Curso>()
   const [revision, reload] = useState(0)
   const [filter, search] = useState('')
+  // Consulta los cursos del instructor al entrar y después de cada cambio.
   useEffect(() => {
     const controller = new AbortController()
     solicitar<Catalogo>('/curso/listar', { signal: controller.signal }).then(r => {
@@ -29,6 +31,7 @@ export default function Instructor() {
     return () => controller.abort()
   }, [revision])
 
+  // Cierra el editor o el detalle, muestra la confirmación y actualiza la lista.
   function saved(text: string) {
     edit(undefined)
     show(undefined)
@@ -37,6 +40,7 @@ export default function Instructor() {
     reload(n => n + 1)
   }
 
+  // Pide confirmación antes de eliminar un curso o uno de sus turnos.
   async function remove(c: Curso, horario_id?: string) {
     if (!window.confirm('¿Eliminar ' + (horario_id ? 'el horario de ' : '') + titulo(c) + '?')) return
     try {

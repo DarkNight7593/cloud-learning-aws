@@ -19,10 +19,12 @@ export type Persona = { rol: Rol; dni: string; full_name: string }
 export type Perfil = Persona & { tenant: string }
 export const nombres: Record<string, string> = { udemy: 'Udemy', cursarplus: 'CursarPlus', edutec: 'Edutec' }
 export const roles = { alumno: 'Estudiante', instructor: 'Instructor', admin: 'Administrador' }
+// Acorta el nombre del curso para mostrarlo en tarjetas y listas.
 export const titulo = (curso: Curso) => curso.nombre.replace(/^Curso de /, '')
+// Muestra el precio en soles con dos decimales.
 export const precio = (curso: Curso) => 'S/ ' + curso.precio.toFixed(2)
 
-// Solo los catálogos de ejemplo codifican la categoría en el identificador.
+// Identifica la categoría de los cursos de ejemplo y agrupa los demás como institucionales.
 export function categoria(curso: Curso) {
   if (!/^(udemy|cursarplus)-\d{2}$/.test(curso.curso_id)) return 'Institucional'
   const id = Number(curso.curso_id.split('-')[1])
@@ -38,6 +40,7 @@ export function categoria(curso: Curso) {
   return 'Programación'
 }
 
+// Consulta la API del campus y notifica los errores o la caducidad de la sesión.
 export async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   const res = await fetch('/api' + ruta, {
     ...opciones,
@@ -53,6 +56,7 @@ export async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Pr
   return res.json()
 }
 
+// Envía los datos en formato JSON con el método HTTP indicado.
 export function enviarDatos<T>(ruta: string, datos: object = {}, method: 'POST' | 'PUT' | 'DELETE' = 'POST') {
   return solicitar<T>(ruta, { method, body: JSON.stringify(datos) })
 }

@@ -7,6 +7,7 @@ const estilos = [
   ['azul', Binary], ['menta', Box]
 ] as const
 
+// Elige el color y el icono de la portada según el catálogo y el curso.
 export default function Portada({ curso }: { curso: Curso }) {
   // El identificador mantiene la misma portada al ordenar o filtrar.
   const indice = categoria(curso) === 'Institucional' ? 9 : Number(curso.curso_id.split('-')[1]) - 1

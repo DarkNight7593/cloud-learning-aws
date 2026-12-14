@@ -13,10 +13,12 @@ MAPPING = json.loads((Path(__file__).parents[1] / "mappings/courses.json").read_
 LOCK = Lock()
 
 
+# Ejecuta Docker con un límite de tiempo y devuelve su salida.
 def docker(*args):
     return subprocess.run(["docker", *args], capture_output=True, text=True, check=True, timeout=10).stdout.strip()
 
 
+# Obtiene y guarda en caché la dirección del índice de cada institución.
 @lru_cache(maxsize=32)
 def index(tenant):
     if SHARED:
@@ -25,6 +27,7 @@ def index(tenant):
     return f"http://127.0.0.1:{int(port)}/cursos"
 
 
+# Crea un contenedor por institución si hay capacidad y aún no existe.
 def ensure_container(tenant):
     name = "campus-" + tenant
     names = docker("ps", "-a", "--filter", "label=campus.search", "--format", "{{.Names}}").splitlines()
@@ -48,6 +51,7 @@ def ensure_container(tenant):
     )
 
 
+# Prepara el índice y comprueba si Elasticsearch ya acepta consultas.
 def prepare(tenant):
     # Dos solicitudes simultáneas no deben crear el mismo índice.
     with LOCK:

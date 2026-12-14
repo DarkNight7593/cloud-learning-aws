@@ -15,37 +15,44 @@ db = boto3.resource("dynamodb")
 TENANT = re.compile(r"[a-z][a-z0-9-]{2,31}")
 
 
+# Abre la tabla de DynamoDB del entorno activo.
 def table(name):
     return db.Table(f"{os.environ['STAGE']}-t_{name}")
 
 
 class Problem(Exception):
+    # Asocia un código HTTP al mensaje que recibirá el cliente.
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
 
 
+# Detiene la solicitud si no se cumple una condición.
 def require(condition, code=400, message="Datos inválidos."):
     if not condition:
         raise Problem(code, message)
 
 
+# Valida la longitud del texto y quita los espacios de los extremos.
 def text(value, limit=80):
     require(isinstance(value, str) and 1 <= len(value.strip()) <= limit)
     return value.strip()
 
 
+# Comprueba que el identificador de la institución tenga el formato admitido.
 def tenant_id(data):
     tenant = text(data.get("tenant_id"), 32)
     require(TENANT.fullmatch(tenant))
     return tenant
 
 
+# Construye la clave de sesión con la institución y el hash del token.
 def session_key(tenant, token):
-    # La cookie contiene el token original. DynamoDB solo conserva su huella.
+    # Solo la cookie conserva el token original.
     return {"tenant_id": tenant, "token": hashlib.sha256(token.encode()).hexdigest()}
 
 
+# Busca la sesión de la cookie y descarta los tokens vencidos.
 def session(headers):
     cookie = SimpleCookie(headers.get("cookie", "")).get("campus")
     tenant, _, token = (cookie.value if cookie else "").partition(".")
@@ -57,6 +64,7 @@ def session(headers):
         return item
 
 
+# Exige una sesión válida y, cuando corresponde, permisos de administrador.
 def profile(headers, admin=False):
     item = session(headers)
     require(item, 401, "Inicia sesión de nuevo.")
@@ -64,6 +72,7 @@ def profile(headers, admin=False):
     return item
 
 
+# Recorre todas las páginas de una consulta de DynamoDB.
 def pages(query, **kwargs):
     while True:
         data = query(**kwargs)
@@ -73,6 +82,7 @@ def pages(query, **kwargs):
         kwargs["ExclusiveStartKey"] = data["LastEvaluatedKey"]
 
 
+# Lee los parámetros de consulta o valida la cabecera y decodifica el cuerpo JSON.
 def request_data(event, headers):
     if event.get("httpMethod") == "GET":
         return event.get("queryStringParameters") or {}
@@ -80,7 +90,9 @@ def request_data(event, headers):
     return json.loads(event.get("body") or "{}")
 
 
+# Adapta una función del servicio al formato de API Gateway.
 def endpoint(action):
+    # Ejecuta la operación y convierte el resultado o el error en una respuesta HTTP.
     @wraps(action)
     def handler(event, context):
         status = 200
@@ -102,6 +114,7 @@ def endpoint(action):
     return handler
 
 
+# Crea el controlador que entrega el contrato OpenAPI del servicio.
 def document(module):
     spec = Path(module).resolve().parents[1] / "openapi.json"
     return endpoint(lambda *_: json.loads(spec.read_text(encoding="utf-8")))

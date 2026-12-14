@@ -7,6 +7,7 @@ import './gestion.css'
 
 const sections = { Resumen: Library, Usuarios: UsersRound, Organización: Building2 }
 
+// Muestra los indicadores, usuarios y cursos de la institución.
 export default function Admin() {
   const [people, setPeople] = useState<Persona[]>([])
   const [courses, load] = useState<Curso[]>([])
@@ -17,6 +18,7 @@ export default function Admin() {
   const [detail, show] = useState<Curso>()
   const [notice, notify] = useState('')
 
+  // Consulta en paralelo los usuarios, el catálogo y los datos de la institución.
   useEffect(() => {
     Promise.all([
       enviarDatos<Persona[]>('/usuario/listar'),
@@ -29,6 +31,7 @@ export default function Admin() {
     }).catch(e => fail(e.message))
   }, [])
 
+  // Guarda el nombre de la institución y muestra el valor confirmado por la API.
   async function update(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     try {
@@ -39,6 +42,7 @@ export default function Admin() {
     } catch(e) { fail((e as Error).message) }
   }
 
+  // Cambia de sección y limpia el filtro y el aviso anteriores.
   function selectSection(label: string) {
     change(label)
     filter('')
@@ -51,6 +55,7 @@ export default function Admin() {
     Cursos: courses.length,
     Inscripciones: courses.reduce((total, curso) => total + curso.matriculas.length, 0)
   }
+  // Busca el texto escrito sin distinguir entre mayúsculas y minúsculas.
   const match = (value: string) => value.toLowerCase().includes(text.toLowerCase())
   const users = people.filter(p => match(p.full_name + ' ' + roles[p.rol]))
   const catalog = courses.filter(c => match(c.nombre + ' ' + c.instructor_nombre))

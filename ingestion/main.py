@@ -27,8 +27,8 @@ SCHEDULES = [
 ]
 
 
+# Inserta un registro sin sobrescribir los datos de una carga anterior.
 def insert(name, item, field):
-    # Una segunda carga conserva los registros que ya existen.
     try:
         table(name).put_item(Item=item, ConditionExpression=f"attribute_not_exists({field})")
     except ClientError as error:
@@ -36,6 +36,7 @@ def insert(name, item, field):
             raise
 
 
+# Prepara el índice local antes de guardar la institución en DynamoDB Local.
 def provision_local(body):
     try:
         result = requests.post("http://search:8080/crear-tenant", json=body, timeout=12)
@@ -47,6 +48,7 @@ def provision_local(body):
     return True
 
 
+# Invoca la Lambda de organizaciones y comprueba si el índice está listo.
 def provision_aws(body):
     event = {"headers": {"x-campus": "web"}, "httpMethod": "POST", "body": json.dumps(body)}
     result = boto3.client("lambda").invoke(
@@ -59,10 +61,10 @@ def provision_aws(body):
     return response.get("statusCode") == 200
 
 
+# Reintenta el alta de la institución mientras arranca el buscador.
 def provision(tenant, name):
     prepare = provision_local if LOCAL else provision_aws
     body = {"tenant_id": tenant, "nombre": name}
-    # Elasticsearch puede seguir arrancando cuando se registra la institución.
     for _ in range(60):
         if prepare(body):
             return
@@ -70,6 +72,7 @@ def provision(tenant, name):
     raise RuntimeError("No se pudo preparar la organización " + tenant)
 
 
+# Crea una cuenta ficticia con el perfil y el DNI indicados.
 def account(tenant, role, dni, name, password):
     item = {
         "tenant_id_rol": f"{tenant}#{role}",
@@ -82,6 +85,7 @@ def account(tenant, role, dni, name, password):
     return item
 
 
+# Genera una reserva o inscripción de ejemplo con los datos del curso y el turno.
 def seed_purchase(course, slot, student, state):
     purchase = {
         **slot,
@@ -99,6 +103,7 @@ def seed_purchase(course, slot, student, state):
     insert("compras", purchase, "curso_id")
 
 
+# Añade tres turnos por curso y distribuye las compras de ejemplo.
 def seed_schedules(course, number, students):
     tenant = course["tenant_id"]
     course_id = course["curso_id"]
@@ -122,6 +127,7 @@ def seed_schedules(course, number, students):
         insert("horario", slot, "horario_id")
 
 
+# Carga las cuentas, los cursos y los horarios de una institución.
 def seed(tenant):
     provision(tenant, CATALOGS[tenant])
     password = hash_password("CampusLocal!2026" if LOCAL else secrets.token_urlsafe(32))
@@ -152,6 +158,7 @@ def seed(tenant):
     print(tenant, "· catálogo procesado", flush=True)
 
 
+# Solicita los datos por terminal y registra un administrador sin reemplazar otro.
 def admin(tenant):
     if not TENANT.fullmatch(tenant):
         raise ValueError("Identificador inválido.")

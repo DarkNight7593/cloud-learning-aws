@@ -8,12 +8,14 @@ type Props = {
   alCrear: (persona: Persona) => void
 }
 
+// Muestra las cuentas de la institución y el formulario de alta de instructores.
 export function Usuarios({ usuarios, alCrear }: Props) {
   const [abierto, abrir] = useState(false)
   const [error, setError] = useState('')
   const [aviso, informar] = useState('')
   const [guardando, guardar] = useState(false)
 
+  // Registra al instructor y añade la cuenta confirmada a la lista del administrador.
   async function nuevo(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget

@@ -8,10 +8,12 @@ from pathlib import Path
 import yaml
 
 
+# Lee un manifiesto YAML y devuelve su configuración.
 def load(path):
     return yaml.safe_load(Path(path).read_text(encoding="utf8"))
 
 
+# Combina los recursos de infraestructura y recorre las plantillas de cada servicio.
 def templates():
     manifest = load("infrastructure/serverless.yml")
     template = {}
@@ -26,8 +28,8 @@ def templates():
         yield path.parent.name, load(path)["resources"]
 
 
+# Sustituye las variables de Serverless por valores de prueba sin consultar AWS.
 def fixture(template, mode):
-    # Sustituye las variables de Serverless sin resolverlas contra una cuenta real.
     values = dict(AWS_MODE=mode, WEB_ENABLED="yes", TLS="yes", FRONTEND_INSTANCES="2",
                   FRONTEND_INSTANCE_TYPE="t3.micro", SEARCH_INSTANCE_TYPE="t3.medium",
                   CERTIFICATE_ARN="arn:aws:acm:us-east-1:111122223333:certificate/ab123456-1234-1234-1234-ab1234567890")
@@ -36,6 +38,7 @@ def fixture(template, mode):
     return re.sub(r"\$\{env:(\w+)[^}]*\}", lambda m: values.get(m[1], "demo"), raw)
 
 
+# Comprueba que la función declarada en Serverless exista en Python o Node.js.
 def check_handler(root, handler):
     module, name = handler.rsplit(".", 1)
     if not module.startswith("handlers."):
@@ -51,6 +54,7 @@ def check_handler(root, handler):
     assert name in names, handler
 
 
+# Contrasta las rutas con OpenAPI y recoge las referencias a los streams.
 def check_routes(root, functions):
     routes = set()
     streams = []
@@ -70,8 +74,8 @@ def check_routes(root, functions):
     return routes, streams
 
 
+# Comprueba que compras pueda actualizar las plazas de los horarios.
 def check_permissions():
-    # La matrícula actualiza el contador de plazas en la tabla de horarios.
     purchase = load("services/purchases/iam-standard.yml")
     for rule in purchase["role"]["statements"]:
         if "dynamodb:UpdateItem" in rule["Action"]:
@@ -80,6 +84,7 @@ def check_permissions():
     raise AssertionError("Falta el permiso UpdateItem sobre horarios")
 
 
+# Valida los contratos, los recursos y las referencias entre servicios.
 def check():
     exports, imports, endpoints = set(), set(), set()
     count = tables = consumers = 0
@@ -107,6 +112,7 @@ def check():
     print("OK: 32 handlers, 6 tablas, 24 operaciones OpenAPI y 3 streams enlazados")
 
 
+# Comprueba el esquema de CloudFormation en las plantillas con datos de prueba.
 def lint_templates():
     import cfnlint
 

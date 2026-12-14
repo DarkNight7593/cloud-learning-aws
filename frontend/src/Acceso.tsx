@@ -7,12 +7,14 @@ type Modo = 'login' | 'alumno'
 const acciones = { login: 'Iniciar sesión', alumno: 'Crear cuenta de estudiante' }
 const perfiles = [['alumno', GraduationCap], ['instructor', Presentation], ['admin', ShieldCheck]] as const
 
+// Muestra el inicio de sesión y el registro de estudiantes.
 export default function Acceso({ entrar }: { entrar: (usuario: Perfil) => void }) {
   const [modo, setModo] = useState<Modo>('login')
   const [orgs, setOrgs] = useState<{id:string; nombre:string}[]>([])
   const [tenant, setTenant] = useState(enAWS ? '' : 'udemy')
   const [error, setError] = useState('')
   const [esperando, setEsperando] = useState(false)
+  // Carga las instituciones y selecciona la primera disponible en AWS.
   useEffect(() => {
     solicitar<typeof orgs>('/org/listar').then(lista => {
       setOrgs(lista)
@@ -23,6 +25,7 @@ export default function Acceso({ entrar }: { entrar: (usuario: Perfil) => void }
     }).catch(() => setError('No se pudo cargar la lista de instituciones.'))
   }, [])
 
+  // Combina los datos del formulario con la institución y el perfil elegidos.
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const campos = Object.fromEntries(new FormData(e.currentTarget))
@@ -30,12 +33,14 @@ export default function Acceso({ entrar }: { entrar: (usuario: Perfil) => void }
     iniciar({ ...campos, tenant_id: tenant, rol })
   }
 
+  // Inicia sesión con una cuenta ficticia exclusiva de la demo local.
   function probar(rol: Rol) {
     if (enAWS) return
     const dni = { alumno: '10000001', instructor: '20000001', admin: '90000001' }[rol]
     iniciar({ tenant_id: tenant, rol, dni, password: 'CampusLocal!2026' })
   }
 
+  // Registra al estudiante si corresponde y abre el portal de la cuenta autenticada.
   async function iniciar(datos: object) {
     setEsperando(true)
     setError('')

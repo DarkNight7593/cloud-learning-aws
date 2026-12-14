@@ -1,3 +1,4 @@
+// Verifica que el turno pertenezca al curso y reúne los datos de la compra.
 function crearCompra(alumno, curso, horario, estado) {
   const { tenant_id, curso_id } = curso
   const clave = tenant_id + '#' + curso_id

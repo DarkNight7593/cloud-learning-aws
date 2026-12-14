@@ -33,13 +33,15 @@ const etapas = [
   }
 ]
 
+// Muestra los últimos eventos y las exportaciones de compras en la demo local.
 function Actividad({ cuenta }: { cuenta?: string }) {
   const [estado, setEstado] = useState<Estado>()
   const [error, setError] = useState(false)
+  // Actualiza las métricas cada tres segundos mientras el panel tiene una cuenta activa.
   useEffect(() => {
-    // Solo la demo local expone métricas de los consumidores.
     if (!cuenta) return
     let activo = true
+    // Consulta la actividad y descarta la respuesta si el panel ya se cerró.
     const leer = () => solicitar<Estado>('/arquitectura').then(datos => {
       if (activo) { setEstado(datos); setError(false) }
     }).catch(() => { if (activo) setError(true) })
@@ -61,6 +63,7 @@ function Actividad({ cuenta }: { cuenta?: string }) {
   </>
 }
 
+// Explica el recorrido de los datos en AWS o en la demo según el entorno.
 export default function Arquitectura({ cuenta, cerrar }: { cuenta?: string; cerrar: () => void }) {
   return <Panel titulo="Arquitectura AWS" cerrar={cerrar} ancho>
     <p>{enAWS
