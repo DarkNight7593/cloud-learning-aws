@@ -1,14 +1,6 @@
 # Despliegue en AWS
 
-## Simular el despliegue
-
-Desde la raíz del repositorio, ejecuta en Bash lo siguiente.
-
-```bash
-./deploy.sh plan
-```
-
-Funciona sin credenciales, sin publicar el repositorio y sin crear recursos. Muestra el orden previsto para una instalación nueva. No consulta las pilas existentes, los permisos ni los costes.
+## Orden del despliegue
 
 Una **pila** agrupa recursos que CloudFormation administra juntos. En este proyecto, cada `serverless.yml` define un servicio y [Serverless crea o actualiza su pila](https://www.serverless.com/framework/docs/providers/aws/guide/deploying). Con `STAGE=dev`, el nombre de la pila termina en `-dev`.
 
@@ -58,7 +50,7 @@ Desde tu PC o la terminal del laboratorio, usa [deploy.sh](../deploy.sh). Los de
 | EC2 de búsqueda | [search-init.sh](../infrastructure/scripts/search-init.sh) | Instala FastAPI en el host y prepara Docker para ejecutar Elasticsearch por institución. |
 | Cada EC2 | [update.sh](../infrastructure/scripts/update.sh) | Aplica un commit de `main` y trata de volver al anterior si falla. |
 | Local o CI | [scripts/test.sh](../scripts/test.sh) | Revisa los scripts y ejecuta las pruebas con Docker. Escribe datos ficticios en la demo. |
-| Local o CI | [tests/contracts/packages.sh](../tests/contracts/packages.sh) | Comprueba el plan y los paquetes. Simula las respuestas de AWS y Serverless. |
+| Local o CI | [tests/contracts/packages.sh](../tests/contracts/packages.sh) | Comprueba los paquetes de cada servicio. Simula las respuestas de AWS y Serverless. |
 
 ## Desplegar en una cuenta
 
@@ -105,7 +97,7 @@ Elige una modalidad de acceso antes de publicar la web.
 ./deploy.sh all
 ```
 
-`check` comprueba la identidad, las herramientas y los roles de Academy cuando corresponda. El permiso de creación se confirma durante el despliegue. `all` ejecuta los ocho pasos del plan y muestra el estado al terminar. El primer arranque puede demorar varios minutos. Si una fase falla, revisa los eventos de esa pila antes de repetirla.
+`check` comprueba la identidad, las herramientas y los roles de Academy cuando corresponda. El permiso de creación se confirma durante el despliegue. `all` ejecuta las ocho operaciones de despliegue y muestra el estado al terminar. El primer arranque puede demorar varios minutos. Si una fase falla, revisa los eventos de esa pila antes de repetirla.
 
 ### 4. Preparar la primera organización
 

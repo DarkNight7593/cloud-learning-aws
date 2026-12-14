@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# El plan y el despliegue recorren las API en el mismo orden.
+# Orden de despliegue de las cinco API.
 api_services=(users organizations schedules courses purchases)
 
 # Lee el nombre que Serverless usa como prefijo de la pila.

@@ -43,12 +43,6 @@ Los cambios de cursos y horarios reconstruyen el [documento de búsqueda](servic
 
 El [script de despliegue](deploy.sh) coordina **7 pilas de CloudFormation por entorno**. Primero prepara la red y la búsqueda. Luego despliega las cinco API y los consumidores. Al final actualiza la pila de infraestructura con las URL de las API para configurar la web.
 
-Para ver el orden y los nombres de las pilas sin usar una cuenta AWS, ejecuta en Bash lo siguiente.
-
-```bash
-./deploy.sh plan
-```
-
 La [guía de despliegue](docs/deployment.md) incluye el diagrama, la función de cada script y los requisitos de AWS Academy y de una cuenta propia. Para el despliegue real, configura `.env`, comprueba la cuenta con `./deploy.sh check` y ejecuta `./deploy.sh all`. Se necesita una rama `main` pública y permisos para crear recursos facturables.
 
 ## Portales
