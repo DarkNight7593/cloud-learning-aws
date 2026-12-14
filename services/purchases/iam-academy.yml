@@ -1,1 +1,0 @@
-role: arn:aws:iam::${aws:accountId}:role/LabRole

@@ -15,10 +15,7 @@ Resources:
         - SearchSG
         - GroupId
       IamInstanceProfile:
-        Fn::If:
-        - Standard
-        - Ref: MachineProfile
-        - LabInstanceProfile
+        Ref: MachineProfile
       MetadataOptions:
         HttpTokens: required
         HttpPutResponseHopLimit: 1
@@ -62,10 +59,7 @@ Resources:
         - WebSG
         - GroupId
       IamInstanceProfile:
-        Fn::If:
-        - Standard
-        - Ref: MachineProfile
-        - LabInstanceProfile
+        Ref: MachineProfile
       MetadataOptions:
         HttpTokens: required
         HttpPutResponseHopLimit: 1
@@ -117,10 +111,7 @@ Resources:
         - WebSG
         - GroupId
       IamInstanceProfile:
-        Fn::If:
-        - Standard
-        - Ref: MachineProfile
-        - LabInstanceProfile
+        Ref: MachineProfile
       MetadataOptions:
         HttpTokens: required
         HttpPutResponseHopLimit: 1

@@ -1,7 +1,6 @@
 Resources:
-  # Academy reutiliza LabInstanceProfile. Solo Standard crea un perfil propio.
+  # Las EC2 usan un perfil propio para comunicarse con Systems Manager.
   MachineRole:
-    Condition: Standard
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
@@ -16,7 +15,6 @@ Resources:
       ManagedPolicyArns:
       - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
   MachineProfile:
-    Condition: Standard
     Type: AWS::IAM::InstanceProfile
     Properties:
       Roles:

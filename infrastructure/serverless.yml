@@ -8,8 +8,6 @@ provider:
   stage: ${env:STAGE, 'dev'}
   # La primera fase prepara la red. La segunda habilita la web con sus API.
   stackParameters:
-  - ParameterKey: EnvironmentMode
-    ParameterValue: ${env:AWS_MODE}
   - ParameterKey: EnableFrontend
     ParameterValue: ${env:WEB_ENABLED}
   - ParameterKey: EnableHttps
@@ -18,10 +16,6 @@ provider:
     ParameterValue: ${env:FRONTEND_INSTANCES}
 resources:
 - Conditions:
-    Standard:
-      Fn::Equals:
-      - Ref: EnvironmentMode
-      - standard
     WebEnabled:
       Fn::Equals:
       - Ref: EnableFrontend
@@ -42,11 +36,6 @@ resources:
     UbuntuImage:
       Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
       Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
-    EnvironmentMode:
-      Type: String
-      AllowedValues:
-      - academy
-      - standard
     EnableFrontend:
       Type: String
       AllowedValues:

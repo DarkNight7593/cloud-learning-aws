@@ -12,7 +12,7 @@ provider:
   environment:
     ALLOW_HTTP_DEMO: ${env:ALLOW_HTTP_DEMO, 'false'}
     STAGE: ${sls:stage}
-  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  iam: ${file(./iam.yml)}
   apiGateway:
     shouldStartNameWithService: true
 functions:

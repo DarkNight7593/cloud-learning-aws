@@ -11,7 +11,7 @@ provider:
   memorySize: 512
   environment:
     STAGE: ${sls:stage}
-  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  iam: ${file(./iam.yml)}
   apiGateway:
     shouldStartNameWithService: true
 functions:

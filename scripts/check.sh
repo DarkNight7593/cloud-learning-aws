@@ -9,19 +9,19 @@ load_config() {
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
       [[ -z "$key" || "$key" == '#'* ]] && continue
       case "$key" in
-        AWS_PROFILE|AWS_REGION|AWS_MODE|STAGE|FRONTEND_INSTANCE_TYPE|SEARCH_INSTANCE_TYPE|FRONTEND_INSTANCES|CERTIFICATE_ARN|PUBLIC_DOMAIN|REPOSITORY_URL|ALLOW_HTTP_DEMO)
+        AWS_PROFILE|AWS_REGION|STAGE|FRONTEND_INSTANCE_TYPE|SEARCH_INSTANCE_TYPE|FRONTEND_INSTANCES|CERTIFICATE_ARN|PUBLIC_DOMAIN|REPOSITORY_URL|ALLOW_HTTP_DEMO)
           export "$key=${value%$'\r'}" ;;
         *) fail "Variable desconocida. Revisa .env.example" ;;
       esac
     done <.env
   fi
-  # 2. Completa los valores que faltan con los predeterminados del laboratorio.
-  export AWS_REGION=${AWS_REGION:-us-east-1} AWS_MODE=${AWS_MODE:-academy} STAGE=${STAGE:-dev}
+  # 2. Aplica los valores predeterminados a los campos sin configurar.
+  export AWS_REGION=${AWS_REGION:-us-east-1} STAGE=${STAGE:-dev}
   export AWS_DEFAULT_REGION=$AWS_REGION AWS_PAGER="" WEB_ENABLED=no TLS=no
-  export FRONTEND_INSTANCE_TYPE=${FRONTEND_INSTANCE_TYPE:-t3.micro} SEARCH_INSTANCE_TYPE=${SEARCH_INSTANCE_TYPE:-t3.medium}
-  export FRONTEND_INSTANCES=${FRONTEND_INSTANCES:-2}
-  # 3. Valida el modo, el nombre del entorno y el número de instancias web.
-  [[ $AWS_MODE =~ ^(standard|academy)$ && $STAGE =~ ^[a-z][a-z0-9-]{0,11}$ && $STAGE != local ]] || fail "Revisa AWS_MODE y STAGE"
+  export FRONTEND_INSTANCE_TYPE=${FRONTEND_INSTANCE_TYPE:-t3.micro} SEARCH_INSTANCE_TYPE=${SEARCH_INSTANCE_TYPE:-c7i-flex.large}
+  export FRONTEND_INSTANCES=${FRONTEND_INSTANCES:-1}
+  # 3. Valida el nombre del entorno y el número de instancias web.
+  [[ $STAGE =~ ^[a-z][a-z0-9-]{0,11}$ && $STAGE != local ]] || fail "Revisa STAGE"
   [[ $FRONTEND_INSTANCES =~ ^[12]$ ]] || fail "FRONTEND_INSTANCES admite 1 o 2"
   # 4. Si hay certificado, exige el dominio y desactiva el modo HTTP de prueba.
   if [[ -n ${CERTIFICATE_ARN:-} ]]; then
@@ -38,15 +38,11 @@ check_tools() {
   echo "Herramientas encontradas. Verifica tu sesión de Serverless v4 antes de desplegar."
 }
 
-# Identifica la cuenta de AWS y, con check en Academy, comprueba el rol y el perfil del laboratorio.
+# Muestra la cuenta que usará el despliegue, la región y el entorno.
 check_account() {
   command -v aws >/dev/null || fail "Falta AWS CLI"
   account=$(aws sts get-caller-identity --query Account --output text)
-  echo "Cuenta $account · $AWS_REGION · $STAGE · $AWS_MODE"
-  if [[ $AWS_MODE == academy && $cmd == check ]]; then
-    aws iam get-role --role-name LabRole --query Role.RoleName --output text
-    aws iam get-instance-profile --instance-profile-name LabInstanceProfile --query InstanceProfile.InstanceProfileName --output text
-  fi
+  echo "Cuenta $account · $AWS_REGION · $STAGE"
 }
 
 # Comprueba qué versión descargarán las instancias EC2 y cómo se accederá a la web.

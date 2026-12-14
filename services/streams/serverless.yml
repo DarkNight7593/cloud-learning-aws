@@ -12,7 +12,7 @@ provider:
   environment:
     STAGE: ${sls:stage}
     BUCKET_COMPRAS: campus-compras-${aws:accountId}-${aws:region}-${sls:stage}
-  iam: ${file(./iam-${env:AWS_MODE}.yml)}
+  iam: ${file(./iam.yml)}
   apiGateway:
     shouldStartNameWithService: true
 build:

@@ -8,8 +8,7 @@ source services/deploy.sh
 for name in "${api_services[@]}" streams; do
   destination=$(service "$name" inspect)
   test -f "$destination/serverless.yml"
-  test -f "$destination/iam-standard.yml"
-  test -f "$destination/iam-academy.yml"
+  test -f "$destination/iam.yml"
   case "$name" in
     users|organizations)
       test -f "$destination/shared/python/http_api.py"

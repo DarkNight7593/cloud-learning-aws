@@ -29,9 +29,9 @@ def templates():
 
 
 # Sustituye las variables de Serverless por valores de prueba sin consultar AWS.
-def fixture(template, mode):
-    values = dict(AWS_MODE=mode, WEB_ENABLED="yes", TLS="yes", FRONTEND_INSTANCES="2",
-                  FRONTEND_INSTANCE_TYPE="t3.micro", SEARCH_INSTANCE_TYPE="t3.medium",
+def fixture(template):
+    values = dict(WEB_ENABLED="yes", TLS="yes", FRONTEND_INSTANCES="1",
+                  FRONTEND_INSTANCE_TYPE="t3.micro", SEARCH_INSTANCE_TYPE="c7i-flex.large",
                   CERTIFICATE_ARN="arn:aws:acm:us-east-1:111122223333:certificate/ab123456-1234-1234-1234-ab1234567890")
     raw = json.dumps(template).replace("${aws:region}", "us-east-1").replace("${aws:accountId}", "111122223333")
     raw = raw.replace("${sls:stage}", "dev").replace("${self:service}", "service")
@@ -76,12 +76,24 @@ def check_routes(root, functions):
 
 # Comprueba que compras pueda actualizar las plazas de los horarios.
 def check_permissions():
-    purchase = load("services/purchases/iam-standard.yml")
+    purchase = load("services/purchases/iam.yml")
     for rule in purchase["role"]["statements"]:
         if "dynamodb:UpdateItem" in rule["Action"]:
             if any(resource.endswith("-t_horario") for resource in rule["Resource"]):
                 return
     raise AssertionError("Falta el permiso UpdateItem sobre horarios")
+
+
+# Comprueba que las tres definiciones de EC2 utilicen el perfil creado por la pila.
+def check_instance_profile():
+    iam = load("infrastructure/iam.yml")["Resources"]
+    assert "Condition" not in iam["MachineRole"]
+    assert "Condition" not in iam["MachineProfile"]
+    assert iam["MachineProfile"]["Properties"]["Roles"] == [{"Ref": "MachineRole"}]
+    instances = load("infrastructure/compute.yml")["Resources"]
+    for name in ("Search", "FrontA", "FrontB"):
+        assert instances[name]["Properties"]["IamInstanceProfile"] == {"Ref": "MachineProfile"}, name
+    assert instances["FrontB"]["Condition"] == "SecondWeb"
 
 
 # Valida los contratos, los recursos y las referencias entre servicios.
@@ -91,8 +103,8 @@ def check():
     for path in Path("services").glob("*/serverless.yml"):
         cfg = load(path)
         assert cfg["provider"]["stackTags"]["Project"] == "cloud-learning-aws", path
-        for mode in ("academy", "standard"):
-            assert "role" in load(path.parent / f"iam-{mode}.yml")
+        assert cfg["provider"]["iam"] == "${file(./iam.yml)}", path
+        assert load(path.parent / "iam.yml")["role"]["statements"], path
 
         resources = cfg["resources"]
         tables += sum(obj["Type"] == "AWS::DynamoDB::Table" for obj in resources["Resources"].values())
@@ -116,14 +128,14 @@ def check():
 def lint_templates():
     import cfnlint
 
+    # Las plantillas de EC2 solo están disponibles al validar el repositorio completo.
+    check_instance_profile()
     errors = 0
     for name, template in templates():
-        modes = ["academy", "standard"] if name == "infra" else ["standard"]
-        for mode in modes:
-            issues = cfnlint.lint(fixture(template, mode), regions=["us-east-1"])
-            for issue in issues:
-                print(name, mode, issue.rule.id, issue.message)
-                errors += int(issue.rule.id.startswith("E"))
+        issues = cfnlint.lint(fixture(template), regions=["us-east-1"])
+        for issue in issues:
+            print(name, issue.rule.id, issue.message)
+            errors += int(issue.rule.id.startswith("E"))
     assert not errors, errors
     print("CloudFormation · sin errores de esquema")
 
