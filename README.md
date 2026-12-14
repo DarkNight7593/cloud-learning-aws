@@ -45,7 +45,7 @@ El [script de despliegue](deploy.sh) coordina **7 pilas de CloudFormation por en
 
 Para desplegar en tu cuenta personal, copia [`.env.example`](.env.example) a `.env` y configura tu perfil de AWS CLI. Desde Git Bash, comprueba la cuenta con `./deploy.sh check`. Una vez publicada la rama `main` y configurado el acceso web, `./deploy.sh all` crea los recursos.
 
-La configuración inicial usa una EC2 web y otra de búsqueda. Puedes añadir una segunda EC2 web con `FRONTEND_INSTANCES=2`. Revisa [permisos, cuotas y consumo de créditos](docs/deployment.md#desplegar-en-una-cuenta-personal) antes de desplegar.
+La configuración inicial usa una `t4g.micro` para la web y una `t4g.small` para búsqueda (4 vCPU en total). Con `FRONTEND_INSTANCES=2` se añade otra web y el total sube a 6 vCPU. Revisa [permisos, cuotas y consumo de créditos](docs/deployment.md#desplegar-en-una-cuenta-personal) antes de desplegar.
 
 ## Portales
 

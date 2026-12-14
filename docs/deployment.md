@@ -47,7 +47,7 @@ Desde Git Bash en tu PC o desde AWS CloudShell, usa [deploy.sh](../deploy.sh). L
 | Terminal | [scripts/status.sh](../scripts/status.sh) | Consulta al balanceador y muestra qué instancias responden y cuál es la URL. |
 | Terminal | [scripts/destroy.sh](../scripts/destroy.sh) | Pide confirmación y retira primero los consumidores, luego las API y por último la infraestructura. |
 | EC2 web | [frontend-init.sh](../infrastructure/scripts/frontend-init.sh) | Prepara memoria para la compilación y arranca React y Nginx con Docker Compose. |
-| EC2 de búsqueda | [search-init.sh](../infrastructure/scripts/search-init.sh) | Instala FastAPI en el host y prepara Docker para ejecutar Elasticsearch por institución. |
+| EC2 de búsqueda | [search-init.sh](../infrastructure/scripts/search-init.sh) | Inicia FastAPI y un nodo compartido de Elasticsearch con Docker Compose. |
 | Cada EC2 | [update.sh](../infrastructure/scripts/update.sh) | Aplica un commit de `main` y trata de volver al anterior si falla. |
 | Local o CI | [scripts/test.sh](../scripts/test.sh) | Revisa los scripts y ejecuta las pruebas con Docker. Escribe datos ficticios en la demo. |
 | Local o CI | [tests/contracts/packages.sh](../tests/contracts/packages.sh) | Comprueba los paquetes de cada servicio. Simula las respuestas de AWS y Serverless. |
@@ -58,9 +58,16 @@ Desde Git Bash en tu PC o desde AWS CloudShell, usa [deploy.sh](../deploy.sh). L
 
 ### Configuración inicial
 
-- **Web**. Una [`t3.micro`](https://aws.amazon.com/ec2/instance-types/t3/) detrás del balanceador. La red abarca dos zonas.
-- **Búsqueda**. Una [`c7i-flex.large`](https://aws.amazon.com/ec2/instance-types/c7i/) con 4 GiB para FastAPI y hasta tres contenedores de Elasticsearch. Para una prueba breve basta con una institución.
-- **Cuota**. El conjunto usa 4 vCPU. Con `FRONTEND_INSTANCES=2` usa 6 vCPU y reparte el tráfico entre dos servidores web. Verifica la [cuota regional de EC2 bajo demanda](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html), los [tipos de instancia y la imagen de Ubuntu admitidos](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) antes de iniciar.
+| Función | [Tipo T4g](https://aws.amazon.com/ec2/instance-types/t4/) | vCPU | RAM | Disco gp3 |
+|---|---|---:|---:|---:|
+| Web con Nginx | `t4g.micro` | 2 | 1 GiB | 12 GiB |
+| FastAPI y Elasticsearch | `t4g.small` | 2 | 2 GiB | 16 GiB |
+
+**Cuota regional.** Las dos EC2 necesitan 4 vCPU disponibles. Con `FRONTEND_INSTANCES=2` se añade otra web en la segunda zona y el total sube a 6 vCPU. AWS publica una [cuota inicial de 5 vCPU](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html). Antes de desplegar, busca «Running On-Demand Standard» en Service Quotas para EC2 en tu región. Resta las vCPU que ya usan otras instancias de ese grupo.
+
+**Coste de referencia.** En `us-east-1`, 730 horas de Linux bajo demanda para la [web](https://instances.vantage.sh/aws/ec2/t4g.micro) y la [búsqueda](https://instances.vantage.sh/aws/ec2/t4g.small) suman unos 18,40 USD de cómputo antes de créditos. Añade el balanceador, las [IPv4 públicas](https://aws.amazon.com/vpc/pricing/), los discos y el consumo de los demás servicios. Comprueba los [tipos y las imágenes admitidos por tu plan](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html).
+
+La imagen de Ubuntu es ARM64. Si ya tienes un `.env`, actualiza los dos tipos de instancia según [`.env.example`](../.env.example). El modo de CPU estándar limita el rendimiento al agotar los créditos de ráfaga. La primera compilación puede tardar varios minutos. Para migrar desde x86 hay que reemplazar las instancias mediante la pila de infraestructura. Guarda los datos necesarios antes del cambio y reconstruye los índices desde DynamoDB.
 
 ### 1. Requisitos
 
@@ -114,7 +121,7 @@ python3 -m pip install -r ingestion/requirements.txt
 
 El operador escribe el DNI ficticio, el nombre y la contraseña en la terminal. El script invoca la función de alta de organización, espera al índice y registra al administrador en DynamoDB. Abre la web, elige la institución y accede con el perfil Administrador. Crea un instructor desde Usuarios. Los estudiantes pueden registrarse desde el acceso.
 
-**Opcional.** `./deploy.sh seed udemy` carga un catálogo de ejemplo. `./deploy.sh seed` prepara los tres. En AWS las cuentas generadas para poblar el catálogo tienen contraseñas aleatorias no publicadas. Usa las cuentas que hayas registrado para acceder. Las instituciones predeterminadas son `udemy`, `cursarplus` y `edutec`. Cada una ocupa un contenedor de búsqueda. El límite inicial de tres protege la memoria de la EC2.
+**Opcional.** `./deploy.sh seed udemy` carga un catálogo de ejemplo. `./deploy.sh seed` prepara los tres. En AWS las cuentas generadas para poblar el catálogo tienen contraseñas aleatorias no publicadas. Usa las cuentas que hayas registrado para acceder. Las instituciones predeterminadas son `udemy`, `cursarplus` y `edutec`. Cada institución tiene su propio índice en el mismo nodo de Elasticsearch.
 
 Comprueba el recorrido completo creando un curso y un horario, buscando el título, reservando y confirmando una matrícula. Verifica los registros de los consumidores en CloudWatch y el JSON en el bucket de compras.
 
@@ -138,7 +145,7 @@ sudo /usr/local/bin/update.sh
 
 Puede pasarse el SHA de un commit de `main` para fijar la versión. El script también queda enlazado en `/home/ubuntu/update.sh`. Actualiza una máquina a la vez. Para reducir interrupciones, retírala temporalmente del grupo de destino, espera el drenaje, actualízala y vuelve a registrarla. Comprueba que aparezca saludable antes de pasar a la otra. Se necesitan permisos del balanceador para esa operación. El script intenta volver al commit anterior si falla el arranque.
 
-Las URL se guardan en `/etc/campus.env` en cada frontend. Si reemplazas una API y cambia su URL, actualiza los valores con las nuevas salidas antes de reiniciar el frontend. User Data se ejecuta en el primer arranque. En búsqueda el mismo comando reinicia FastAPI y conserva los volúmenes de Elasticsearch del host.
+Las URL se guardan en `/etc/campus.env` en cada frontend. Si reemplazas una API y cambia su URL, actualiza los valores con las nuevas salidas antes de reiniciar el frontend. User Data se ejecuta en el primer arranque. En búsqueda, Compose actualiza los contenedores y conserva el volumen de índices en la misma EC2.
 
 ### 6. Recuperar la búsqueda
 
@@ -151,7 +158,7 @@ El [script de recuperación](../scripts/reindex.py) prepara el índice de cada i
 ### 7. Diagnóstico y retirada
 
 - **Acceso denegado**. Identifica la acción indicada por AWS. Revisa la política de la sesión, el rol y las restricciones de tu cuenta. La consola aplica las mismas restricciones.
-- **Destino no saludable**. Consulta `/var/log/cloud-init-output.log`, el estado de Docker y los listeners. En búsqueda revisa `journalctl -u campus-search` y la memoria de la EC2.
+- **Destino no saludable**. Consulta `/var/log/cloud-init-output.log`, el estado de Docker y los listeners. En la EC2 de búsqueda, revisa la memoria con `docker stats --no-stream` y los registros desde `/opt/campus` con `docker compose -f search/docker-compose.yml -f search/compose.ec2.yml logs --tail 50`.
 - **Índice sin datos**. Revisa primero la creación de la organización, la conectividad interna y los registros de los Streams.
 
 `./deploy.sh destroy` pide la cuenta y el entorno antes de retirar las pilas etiquetadas por el proyecto. Se eliminan instancias y discos. Las tablas y el bucket de compras tienen política de retención. Pueden seguir generando gastos e impedir un nuevo despliegue con los mismos nombres. Haz una copia antes de migrar o eliminar datos y revisa también los artefactos de Serverless, registros y recursos que hayan quedado fuera de las pilas.
