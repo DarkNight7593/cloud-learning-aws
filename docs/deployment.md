@@ -1,8 +1,70 @@
 # Despliegue en AWS
 
-El despliegue crea recursos facturables. Comprueba antes la cuenta, región, presupuesto, cuotas y permisos. El modo Academy usa recursos preexistentes del laboratorio. Cada curso puede aplicar restricciones distintas.
+## Simular el despliegue
 
-## 1. Requisitos
+Desde la raíz del repositorio, ejecuta en Bash lo siguiente.
+
+```bash
+./deploy.sh plan
+```
+
+Funciona sin credenciales, sin publicar el repositorio y sin crear recursos. Muestra el orden previsto para una instalación nueva. No consulta las pilas existentes, los permisos ni los costes.
+
+Una **pila** agrupa recursos que CloudFormation administra juntos. En este proyecto, cada `serverless.yml` define un servicio y [Serverless crea o actualiza su pila](https://www.serverless.com/framework/docs/providers/aws/guide/deploying). Con `STAGE=dev`, el nombre de la pila termina en `-dev`.
+
+**Siete pilas, ocho operaciones.** La infraestructura se despliega en dos fases. Las Lambda necesitan la red antes de publicar las API. Después, Nginx necesita las URL de esas API para dirigir las peticiones del navegador.
+
+```mermaid
+flowchart TD
+    A["1 · campus-infra-dev<br/>Red y EC2 de búsqueda"]
+    B["2 a 6 · Cinco pilas de API<br/>Usuarios, organizaciones, horarios, cursos y compras"]
+    C["7 · sync-elasticsearch-dev<br/>Tres consumidores y un bucket de compras"]
+    D["8 · Actualización de campus-infra-dev<br/>Balanceador y dos EC2 web"]
+    A -->|Subredes privadas y acceso al buscador| B
+    B -->|Eventos de cursos, horarios y compras| C
+    B -->|Cinco URL para Nginx| D
+    C -.->|Siguiente paso del script| D
+```
+
+### Qué define cada serverless.yml
+
+| Paso | Pila y archivo | Lambda | Recursos y función |
+|---|---|---:|---|
+| 1 y 8 | [campus-infra-dev](../infrastructure/serverless.yml) | 0 | VPC, subredes, seguridad, perfil de EC2, búsqueda, balanceador y web. |
+| 2 | [api-usuario-dev](../services/users/serverless.yml) | 7 | Registro, acceso y sesiones. Tablas `t_usuario` y `t_token`. |
+| 3 | [api-org-dev](../services/organizations/serverless.yml) | 5 | Instituciones y preparación del índice de búsqueda. Tabla `t_org`. |
+| 4 | [api-horario-dev](../services/schedules/serverless.yml) | 6 | Turnos y validación de cruces. Tabla `t_horario` con stream. |
+| 5 | [api-curso-dev](../services/courses/serverless.yml) | 6 | Catálogo, edición y búsqueda con FastAPI. Tabla `t_curso` con stream. |
+| 6 | [api-compras-dev](../services/purchases/serverless.yml) | 5 | Reservas, cancelaciones e inscripciones. Tabla `t_compras` con stream. |
+| 7 | [sync-elasticsearch-dev](../services/streams/serverless.yml) | 3 | Actualiza Elasticsearch al cambiar cursos u horarios y guarda compras en S3. |
+
+Las cinco API suman 29 Lambda, incluidas las que sirven OpenAPI. Los tres consumidores completan las 32 funciones. Las [seis tablas](database.md) llevan el prefijo del entorno, por ejemplo `dev-t_curso`.
+
+Para leer un manifiesto, empieza por `service` (nombre) y `provider` (entorno y permisos). En los servicios de aplicación, `functions` enlaza cada función con una ruta HTTP o un stream. `resources` declara los recursos adicionales. Los archivos de [red](../infrastructure/network.yml), [seguridad](../infrastructure/security.yml), [permisos](../infrastructure/iam.yml), [cómputo](../infrastructure/compute.yml) y [balanceador](../infrastructure/load-balancer.yml) son partes de una sola pila.
+
+### Qué hace cada script
+
+Desde tu PC o la terminal del laboratorio, usa [deploy.sh](../deploy.sh). Los demás scripts se cargan desde él, se ejecutan en EC2 o forman parte de las pruebas.
+
+| Dónde se ejecuta | Script | Responsabilidad |
+|---|---|---|
+| Terminal | [deploy.sh](../deploy.sh) | Interpreta el comando y coordina el orden de ejecución. |
+| Terminal | [scripts/check.sh](../scripts/check.sh) | Lee `.env`, valida la cuenta, el commit publicado y la pertenencia de las pilas. |
+| Terminal | [scripts/deploy-infra.sh](../scripts/deploy-infra.sh) | Despliega la red, lee las salidas de CloudFormation y conecta la web con las API. |
+| Terminal | [services/deploy.sh](../services/deploy.sh) | Prepara cada servicio con su código compartido y llama a Serverless. |
+| Terminal | [scripts/status.sh](../scripts/status.sh) | Consulta al balanceador y muestra qué instancias responden y cuál es la URL. |
+| Terminal | [scripts/destroy.sh](../scripts/destroy.sh) | Pide confirmación y retira primero los consumidores, luego las API y por último la infraestructura. |
+| EC2 web | [frontend-init.sh](../infrastructure/scripts/frontend-init.sh) | Prepara memoria para la compilación y arranca React y Nginx con Docker Compose. |
+| EC2 de búsqueda | [search-init.sh](../infrastructure/scripts/search-init.sh) | Instala FastAPI en el host y prepara Docker para ejecutar Elasticsearch por institución. |
+| Cada EC2 | [update.sh](../infrastructure/scripts/update.sh) | Aplica un commit de `main` y trata de volver al anterior si falla. |
+| Local o CI | [scripts/test.sh](../scripts/test.sh) | Revisa los scripts y ejecuta las pruebas con Docker. Escribe datos ficticios en la demo. |
+| Local o CI | [tests/contracts/packages.sh](../tests/contracts/packages.sh) | Comprueba el plan y los paquetes. Simula las respuestas de AWS y Serverless. |
+
+## Desplegar en una cuenta
+
+A partir de aquí se necesitan permisos reales. El despliegue crea recursos facturables. Revisa el presupuesto y las cuotas de la cuenta. Las restricciones de Academy dependen del laboratorio.
+
+### 1. Requisitos
 
 - Bash, Git, AWS CLI v2, Node.js 22 y Serverless Framework v4 autenticado. En Windows usa Git Bash o WSL con todas las herramientas en la misma terminal. La instalación de la CLI y su inicio de sesión son independientes del perfil de AWS.
 - Python 3.11 o superior con las [dependencias de ingesta](../ingestion/requirements.txt) para `admin`, `seed` y `reindex`.
@@ -12,7 +74,7 @@ El despliegue crea recursos facturables. Comprueba antes la cuenta, región, pre
 
 Consulta las referencias sobre [recursos de Serverless](https://www.serverless.com/framework/docs/providers/aws/guide/resources), [roles de ejecución](https://www.serverless.com/framework/docs/providers/aws/guide/iam) y [arranque de EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html).
 
-## 2. Configurar una sesión
+### 2. Configurar una sesión
 
 ```bash
 cp .env.example .env
@@ -36,36 +98,31 @@ Elige una modalidad de acceso antes de publicar la web.
 - **HTTPS**. Define `CERTIFICATE_ARN` y `PUBLIC_DOMAIN`. El listener HTTP redirige a HTTPS.
 - **Práctica temporal**. Solo si aceptas que HTTP transmite los datos sin cifrar, usa `ALLOW_HTTP_DEMO=true` con identidades y contraseñas ficticias. El valor predeterminado bloquea el alta de infraestructura sin certificado.
 
-## 3. Revisar y desplegar
+### 3. Comprobar la cuenta y desplegar
 
 ```bash
-./deploy.sh plan
 ./deploy.sh check
 ./deploy.sh all
-./deploy.sh status
 ```
 
-`plan` resume la topología sin llamar a AWS. No calcula gastos ni el conjunto de cambios de CloudFormation. `check` verifica identidad y herramientas, y consulta los roles del laboratorio cuando corresponde. No garantiza permisos de creación.
+`check` comprueba la identidad, las herramientas y los roles de Academy cuando corresponda. El permiso de creación se confirma durante el despliegue. `all` ejecuta los ocho pasos del plan y muestra el estado al terminar. El primer arranque puede demorar varios minutos. Si una fase falla, revisa los eventos de esa pila antes de repetirla.
 
-El [coordinador](../deploy.sh) prepara la pila de red y búsqueda, despliega las API, conecta los consumidores y lee las URL de API Gateway. Una segunda actualización de infraestructura habilita el frontend y el balanceador. El despliegue espera las comprobaciones de salud de las instancias web. El primer arranque puede demorar varios minutos. Si falla una fase, revisa los eventos de la pila antes de volver a ejecutarla.
-
-## 4. Preparar la primera organización
+### 4. Preparar la primera organización
 
 En una terminal con el entorno de Python activo, instala las dependencias de proyecto antes de ejecutar los comandos de datos.
 
 ```bash
 python3 -m pip install -r ingestion/requirements.txt
 ./deploy.sh admin udemy
-./deploy.sh seed udemy
 ```
 
 El operador escribe el DNI ficticio, el nombre y la contraseña en la terminal. El script invoca la función de alta de organización, espera al índice y registra al administrador en DynamoDB. Abre la web, elige la institución y accede con el perfil Administrador. Crea un instructor desde Usuarios. Los estudiantes pueden registrarse desde el acceso.
 
-`seed udemy` carga un catálogo. `seed` sin argumentos prepara los tres. En AWS las cuentas generadas para poblar el catálogo tienen contraseñas aleatorias no publicadas. Usa las cuentas que hayas registrado para acceder. Las instituciones predeterminadas son `udemy`, `cursarplus` y `edutec`. Cada una ocupa un contenedor de búsqueda. El límite inicial de tres protege la memoria de la EC2.
+**Opcional.** `./deploy.sh seed udemy` carga un catálogo de ejemplo. `./deploy.sh seed` prepara los tres. En AWS las cuentas generadas para poblar el catálogo tienen contraseñas aleatorias no publicadas. Usa las cuentas que hayas registrado para acceder. Las instituciones predeterminadas son `udemy`, `cursarplus` y `edutec`. Cada una ocupa un contenedor de búsqueda. El límite inicial de tres protege la memoria de la EC2.
 
 Comprueba el recorrido completo creando un curso y un horario, buscando el título, reservando y confirmando una matrícula. Verifica los registros de los consumidores en CloudWatch y el JSON en el bucket de compras.
 
-## 5. Cambios posteriores
+### 5. Cambios posteriores
 
 | Comando | Alcance |
 |---|---|
@@ -73,7 +130,6 @@ Comprueba el recorrido completo creando un curso y un horario, buscando el títu
 | `./deploy.sh api` | Las cinco API |
 | `./deploy.sh api users` | Solo usuarios. También admite organizations, courses, schedules y purchases. |
 | `./deploy.sh streams` | Los tres consumidores |
-| `./deploy.sh reindex` | Prepara los índices y vuelve a procesar las claves de cursos de DynamoDB |
 | `./deploy.sh status` | Salidas de infraestructura y salud de los destinos web |
 
 Publicar un commit en GitHub ejecuta validaciones. Las máquinas existentes conservan su versión hasta que el operador la actualiza.
@@ -81,7 +137,6 @@ Publicar un commit en GitHub ejecuta validaciones. Las máquinas existentes cons
 Desde una terminal autorizada de la EC2, por ejemplo Session Manager si está disponible, ejecuta el script instalado durante el primer arranque.
 
 ```bash
-cd /opt/campus
 sudo /usr/local/bin/update.sh
 ```
 
@@ -89,11 +144,19 @@ Puede pasarse el SHA de un commit de `main` para fijar la versión. El script ta
 
 Las URL se guardan en `/etc/campus.env` en cada frontend. Si reemplazas una API y cambia su URL, actualiza los valores con las nuevas salidas antes de reiniciar el frontend. User Data se ejecuta en el primer arranque. En búsqueda el mismo comando reinicia FastAPI y conserva los volúmenes de Elasticsearch del host.
 
-## 6. Diagnóstico y retirada
+### 6. Recuperar la búsqueda
+
+**¿Hace falta `reindex`?** Solo para recuperar datos de búsqueda. En el uso normal, cada cambio de curso u horario genera un evento que actualiza Elasticsearch. La demo local también reconstruye el índice al arrancar.
+
+Si una EC2 pierde el disco del buscador, los cursos siguen en DynamoDB. Los [streams conservan los eventos hasta 24 horas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html), así que esperar nuevos eventos puede dejar cursos antiguos fuera de la búsqueda. Una vez recuperado FastAPI, ejecuta `./deploy.sh reindex` desde la terminal del operador.
+
+El [script de recuperación](../scripts/reindex.py) prepara el índice de cada institución y envía las claves de los cursos actuales al [consumidor](../services/streams/handlers/eventos.js). El consumidor vuelve a leer los horarios. Esta operación no modifica las tablas, no restaura las compras en S3 y no elimina documentos huérfanos de un índice existente.
+
+### 7. Diagnóstico y retirada
 
 - **Acceso denegado**. Identifica la acción indicada por AWS. Revisa la política de la sesión, el rol y los límites del laboratorio. La consola aplica las mismas restricciones.
 - **Destino no saludable**. Consulta `/var/log/cloud-init-output.log`, el estado de Docker y los listeners. En búsqueda revisa `journalctl -u campus-search` y la memoria de la EC2.
-- **Índice sin datos**. Revisa primero la creación de la organización, la conectividad interna y los registros de los Streams. Tras recuperar el host usa `./deploy.sh reindex`.
+- **Índice sin datos**. Revisa primero la creación de la organización, la conectividad interna y los registros de los Streams.
 
 `./deploy.sh destroy` pide la cuenta y el entorno antes de retirar las pilas etiquetadas por el proyecto. Se eliminan instancias y discos. Las tablas y el bucket de compras tienen política de retención. Pueden seguir generando gastos e impedir un nuevo despliegue con los mismos nombres. Haz una copia antes de migrar o eliminar datos y revisa también los artefactos de Serverless, registros y recursos que hayan quedado fuera de las pilas.
 

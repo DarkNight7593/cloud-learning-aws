@@ -41,22 +41,15 @@ Los cambios de cursos y horarios reconstruyen el [documento de búsqueda](servic
 
 ## Despliegue en AWS
 
-El [script de despliegue](deploy.sh) coordina la [infraestructura](infrastructure) y los servicios con Serverless Framework y CloudFormation. Las instancias EC2 instalan Docker y descargan la versión publicada en GitHub. Los comandos requieren Bash, una sesión de AWS, Serverless Framework v4 autenticado y una copia limpia de la rama pública `main`.
+El [script de despliegue](deploy.sh) coordina **7 pilas de CloudFormation por entorno**. Primero prepara la red y la búsqueda. Luego despliega las cinco API y los consumidores. Al final actualiza la pila de infraestructura con las URL de las API para configurar la web.
+
+Para ver el orden y los nombres de las pilas sin usar una cuenta AWS, ejecuta en Bash lo siguiente.
 
 ```bash
-cp .env.example .env
 ./deploy.sh plan
 ```
 
-Configura el perfil y el modo `academy` o `standard`. Define un certificado y dominio para HTTPS o habilita explícitamente HTTP solo para una práctica con datos ficticios. Revisa la [guía de requisitos, costes y permisos](docs/deployment.md) antes de crear recursos facturables.
-
-```bash
-./deploy.sh check
-./deploy.sh all
-./deploy.sh status
-```
-
-El [operador](ingestion/main.py) crea el primer administrador. Cada institución gestiona sus propios instructores y estudiantes. La configuración incluye comprobaciones locales de contratos y plantillas. La validación de permisos y del despliegue completo depende de la cuenta de destino.
+La [guía de despliegue](docs/deployment.md) incluye el diagrama, la función de cada script y los requisitos de AWS Academy y de una cuenta propia. Para el despliegue real, configura `.env`, comprueba la cuenta con `./deploy.sh check` y ejecuta `./deploy.sh all`. Se necesita una rama `main` pública y permisos para crear recursos facturables.
 
 ## Portales
 
@@ -78,4 +71,4 @@ docker compose up -d --build --wait
 
 Abre [localhost:4173](http://localhost:4173), selecciona una institución y entra con uno de los tres perfiles de prueba. Prueba a reservar un turno, confirmar el carrito y consultar la inscripción como instructor.
 
-La demo incluye 90 cursos en tres instituciones. Ejecuta los controladores del proyecto con DynamoDB Local, Elasticsearch y S3 emulado. No necesita credenciales de AWS. Consulta el [recorrido local](docs/local.md) para probar los eventos, ejecutar las pruebas y detener los servicios.
+La demo incluye 90 cursos en tres instituciones. Ejecuta los controladores del proyecto con DynamoDB Local, Elasticsearch y S3 emulado. No necesita credenciales de AWS. Consulta el [recorrido local](docs/local.md) para completar una matrícula y detener los servicios.

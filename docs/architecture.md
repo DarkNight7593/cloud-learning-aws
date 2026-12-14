@@ -29,7 +29,7 @@ El proceso de FastAPI en EC2 pertenece al grupo Docker. Este privilegio equivale
 - La [pasarela local](../local/gateway.mjs) monta los controladores con eventos compatibles con el proxy REST. No emula las políticas IAM, la red de AWS ni todas las garantías de reintento del servicio gestionado.
 - La capacidad propuesta corresponde a un laboratorio pequeño. El catálogo consulta por institución y agrupa los horarios en lotes de ocho cursos. La búsqueda limita la respuesta a 500 coincidencias. Para crecer habría que paginar la respuesta HTTP y medir las lecturas del catálogo y la memoria de los índices.
 - El balanceador proporciona redundancia al frontend. La búsqueda utiliza una única EC2, con un límite inicial de tres contenedores. Los volúmenes sobreviven al cambio de contenedor en el mismo host. Si se reemplaza el disco, se reconstruyen desde DynamoDB.
-- La entrega de eventos puede repetirse. Cada consumidor devuelve el primer número de secuencia fallido para que se reintente el lote desde ese punto. Revisa los errores en CloudWatch y usa `reindex` para reconstruir cursos y horarios.
+- La entrega de eventos puede repetirse. Cada consumidor devuelve el primer número de secuencia fallido para que se reintente el lote desde ese punto. Si el índice se pierde, consulta la [recuperación de la búsqueda](deployment.md#6-recuperar-la-búsqueda).
 
 ## Código por componente
 
