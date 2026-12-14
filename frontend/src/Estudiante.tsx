@@ -1,24 +1,39 @@
-import { enAWS } from './modelo'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpDown, BookOpen, ShoppingBag, CheckCircle2, ChevronDown, Clock3, Compass, LayoutGrid, Search, SearchX, UserRound, X } from 'lucide-react'
-import { categoria, precio, solicitar, titulo, type Catalogo, type Curso, type Rol } from './modelo'
+import { categoria, enAWS, enviarDatos, precio, solicitar, titulo, type Catalogo, type Curso } from './modelo'
 import Panel from './Panel'
 import Detalle from './Detalle'
 import Campus from './Campus'
 import Portada from './Portada'
-import '@fontsource-variable/dm-sans'
 
-type Institucion = string
-type Contexto = { org: Institucion; rol: Rol }
 const opciones = ['Relevancia', 'Menor precio', 'Mayor precio', 'Nombre A–Z']
 
-export default function Estudiante({ org, rol }: Contexto) {
+function categoriasLocales(org: string) {
+  if (enAWS) return []
+  if (org === 'udemy') return ['Programación', 'Datos e IA', 'Cloud y DevOps', 'Negocios y diseño']
+  if (org === 'cursarplus') return ['Matemáticas', 'Cálculo', 'Estadística', 'Geometría']
+  return []
+}
+
+export default function Estudiante({ org }: { org: string }) {
   const [carrito, abrir] = useState(false)
   const [procesando, procesar] = useState(false)
   const [maximo, fijar] = useState('')
   const [desde, fecha] = useState('')
   const [reservas, listar] = useState<Curso[]>([])
   const [fallo, alertar] = useState('')
+  const [catalogo, setCatalogo] = useState<Catalogo>()
+  const [consulta, setConsulta] = useState('')
+  const [filtro, setFiltro] = useState('Todos')
+  const [orden, setOrden] = useState(0)
+  const [propios, setPropios] = useState(false)
+  const [seleccion, setSeleccion] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [error, setError] = useState('')
+  const [version, actualizar] = useState(0)
+  const [cargando, setCargando] = useState(true)
+  const buscador = useRef<HTMLInputElement>(null)
+
   async function abrirCarrito() {
     alertar('')
     try {
@@ -32,9 +47,10 @@ export default function Estudiante({ org, rol }: Contexto) {
     procesar(true)
     try {
       for (const curso of reservas) {
-        await solicitar('/compra/comprar', { method: 'POST', body: JSON.stringify({
+        await enviarDatos('/compra/comprar', {
           curso_id: curso.curso_id, horario_id: curso.matriculas[0].horario_id, estado: 'inscrito'
-        }) })
+        })
+        // Si falla el siguiente curso, solo quedan las reservas pendientes.
         listar(prev => prev.filter(c => c !== curso))
       }
       abrir(false)
@@ -43,19 +59,9 @@ export default function Estudiante({ org, rol }: Contexto) {
     } catch (e) { alertar((e as Error).message) }
     finally { procesar(false); actualizar(v => v+1) }
   }
-  const [catalogo, setCatalogo] = useState<Catalogo>()
-  const [consulta, setConsulta] = useState('')
-  const [filtro, setFiltro] = useState('Todos')
-  const [orden, setOrden] = useState(0)
-  const [propios, setPropios] = useState(false)
-  const [seleccion, setSeleccion] = useState('')
-  const [aviso, setAviso] = useState('')
-  const [error, setError] = useState('')
-  const [version, actualizar] = useState(0)
-  const [cargando, setCargando] = useState(true)
-  const buscador = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
+    // Descarta búsquedas anteriores cuando el estudiante sigue escribiendo.
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       setCargando(true)
@@ -85,12 +91,20 @@ export default function Estudiante({ org, rol }: Contexto) {
 
   const cursos = catalogo?.cursos ?? []
   const detalle = cursos.find(c => c.curso_id === seleccion)
-  const categorias = org === 'udemy' ? ['Programación', 'Datos e IA', 'Cloud y DevOps', 'Negocios y diseño']
-    : ['Matemáticas', 'Cálculo', 'Estadística', 'Geometría']
-  const visibles = cursos.filter(c => (!propios || c.matriculas.length) && (!maximo || c.precio <= Number(maximo)) && (!desde || c.inicio >= desde) && (filtro === 'Todos' || categoria(c) === filtro))
-  if (orden === 1) visibles.sort((a,b) => a.precio - b.precio)
-  if (orden === 2) visibles.sort((a,b) => b.precio - a.precio)
-  if (orden === 3) visibles.sort((a,b) => a.nombre.localeCompare(b.nombre, 'es'))
+  const categorias = categoriasLocales(org)
+  if (cursos.some(c => categoria(c) === 'Institucional') || filtro === 'Institucional') {
+    categorias.push('Institucional')
+  }
+
+  const visibles = cursos.filter(curso => {
+    if (propios && !curso.matriculas.length) return false
+    if (maximo && curso.precio > Number(maximo)) return false
+    if (desde && curso.inicio < desde) return false
+    return filtro === 'Todos' || categoria(curso) === filtro
+  })
+  if (orden === 1) visibles.sort((a, b) => a.precio - b.precio)
+  if (orden === 2) visibles.sort((a, b) => b.precio - a.precio)
+  if (orden === 3) visibles.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
   useEffect(() => {
     if (!aviso) return
@@ -98,8 +112,17 @@ export default function Estudiante({ org, rol }: Contexto) {
     return () => clearTimeout(timer)
   }, [aviso])
 
-  if (enAWS || (org !== 'udemy' && org !== 'cursarplus')) categorias.length = 0
-  if (cursos.some(c => categoria(c) === 'Institucional') || filtro === 'Institucional') categorias.push('Institucional')
+  function resumenResultados() {
+    if (error) return 'Catálogo no disponible'
+    if (cargando) return 'Buscando cursos…'
+    return visibles.length === 1 ? '1 curso' : visibles.length + ' cursos'
+  }
+
+  function mensajeVacio() {
+    if (propios && !consulta && filtro === 'Todos') return 'Aún no reservaste un curso'
+    if (!cursos.length && !consulta) return 'Aún no hay cursos publicados'
+    return 'No encontramos cursos con esos filtros'
+  }
 
   function cambiarVista(misCursos: boolean) {
     fijar(''); fecha('')
@@ -115,7 +138,7 @@ export default function Estudiante({ org, rol }: Contexto) {
   return <>
     <nav aria-label="Secciones">
       <button aria-pressed={!propios} onClick={() => cambiarVista(false)}><Compass size={18}/>Explorar</button>
-      {rol === 'alumno' && <button aria-pressed={propios} onClick={() => cambiarVista(true)}><BookOpen size={18}/>Mis cursos</button>}
+      <button aria-pressed={propios} onClick={() => cambiarVista(true)}><BookOpen size={18}/>Mis cursos</button>
       <button onClick={abrirCarrito}><ShoppingBag size={18}/>Carrito</button>
     </nav>
     {carrito && <Panel titulo="Tu carrito" cerrar={() => abrir(false)}>
@@ -154,7 +177,7 @@ export default function Estudiante({ org, rol }: Contexto) {
       {aviso && <div className="aviso" role="status"><CheckCircle2 size={18}/>{aviso}
         <button aria-label="Ocultar aviso" onClick={() => setAviso('')}><X size={18}/></button></div>}
       <div className="fila resultados">
-        <h2 aria-live="polite">{error ? 'Catálogo no disponible' : cargando ? 'Buscando cursos…' : visibles.length + (visibles.length === 1 ? ' curso' : ' cursos')}</h2>
+        <h2 aria-live="polite">{resumenResultados()}</h2>
         <label className="selector orden"><ArrowUpDown size={16}/>{opciones[orden]}<ChevronDown size={15}/>
           <select aria-label="Ordenar cursos" value={orden} onChange={e => setOrden(Number(e.target.value))}>
             {opciones.map((t,i) => <option key={t} value={i}>{t}</option>)}
@@ -163,7 +186,7 @@ export default function Estudiante({ org, rol }: Contexto) {
       </div>
       {error ? <div role="alert" className="vacio">{error}<button className="primario" onClick={() => actualizar(version + 1)}>Reintentar</button></div>
         : !visibles.length && !cargando ? <div className="vacio"><SearchX size={36}/>
-          <h2>{propios && !consulta && filtro === 'Todos' ? 'Aún no reservaste un curso' : !cursos.length && !consulta ? 'Aún no hay cursos publicados' : 'No encontramos cursos con esos filtros'}</h2>
+          <h2>{mensajeVacio()}</h2>
           <button className="primario" onClick={() => cambiarVista(false)}>Ver catálogo completo</button>
         </div> : <section className="cursos" aria-label="Cursos disponibles" aria-busy={cargando}>
           {visibles.map(c => {
@@ -174,7 +197,7 @@ export default function Estudiante({ org, rol }: Contexto) {
               <div className="cuerpo">
                 <h3>{titulo(c)}</h3>
                 <div className="info"><UserRound size={16}/>{c.instructor_nombre}<span>·</span><Clock3 size={15}/>{c.horarios.length} {c.horarios.length === 1 ? 'horario' : 'horarios'}</div>
-                {rol === 'alumno' && matricula && <p className="estado">{matricula.estado === 'reservado' ? 'Reservado' : 'Inscrito'} · {turno?.dias.join(' y ')} {turno?.inicio_hora}</p>}
+                {matricula && <p className="estado">{matricula.estado === 'reservado' ? 'Reservado' : 'Inscrito'} · {turno?.dias.join(' y ')} {turno?.inicio_hora}</p>}
                 <div className="fila pie">
                   <strong>{precio(c)}</strong>
                   <button aria-label={'Ver curso ' + titulo(c)} onClick={() => setSeleccion(c.curso_id)}>
@@ -185,7 +208,7 @@ export default function Estudiante({ org, rol }: Contexto) {
             </article>
           })}
         </section>}
-      {detalle && <Detalle curso={detalle} rol={rol} cerrar={() => setSeleccion('')}
+      {detalle && <Detalle curso={detalle} rol="alumno" cerrar={() => setSeleccion('')}
         guardar={mensaje => { setAviso(mensaje); setSeleccion(''); actualizar(version + 1) }}/>}
       <footer>Cloud Learning · {enAWS ? 'Campus universitario en AWS' : 'Demo universitaria local · Catálogo de 2025'}</footer>
     </main>

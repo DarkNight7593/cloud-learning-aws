@@ -1,26 +1,47 @@
 import { useState, type FormEvent } from 'react'
-import { solicitar, type Curso } from './modelo'
+import { enviarDatos, type Curso } from './modelo'
 import Panel from './Panel'
 
 export type Edicion = { curso?: Curso; turno?: boolean }
-export function Editor({ curso, turno, cerrar, guardar }: Edicion & { cerrar: () => void; guardar: (mensaje: string) => void }) {
+type Props = Edicion & {
+  cerrar: () => void
+  guardar: (mensaje: string) => void
+}
+
+function operacion({ curso, turno }: Edicion) {
+  if (turno) return { titulo: 'Añadir horario', ruta: '/horario/crear', aviso: 'Horario añadido.' }
+  if (curso) return { titulo: 'Editar curso', ruta: '/curso/modificar', aviso: 'Curso actualizado.' }
+  return { titulo: 'Crear curso', ruta: '/curso/crear', aviso: 'Curso creado. Añade un horario para publicarlo.' }
+}
+
+function datosFormulario(form: FormData, turno?: boolean) {
+  const campos = Object.fromEntries(form)
+  if (turno) return { ...campos, dias: form.getAll('dias') }
+  const modulos = String(campos.modulos).split('\n').map(m => m.trim()).filter(Boolean)
+  return { ...campos, precio: Number(campos.precio), modulos }
+}
+
+export function Editor({ curso, turno, cerrar, guardar }: Props) {
   const [error, setError] = useState('')
   const [ocupado, enviar] = useState(false)
-  const titulo = turno ? 'Añadir horario' : curso ? 'Editar curso' : 'Crear curso'
+  const { titulo, ruta, aviso } = operacion({ curso, turno })
+  const etiqueta = turno ? 'Guardar horario' : 'Guardar curso'
+
   async function procesar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const campos = Object.fromEntries(form)
-    const datos = turno ? { ...campos, dias: form.getAll('dias') }
-      : { ...campos, precio: Number(campos.precio), modulos: String(campos.modulos).split('\n').map(m => m.trim()).filter(Boolean) }
+    const datos = datosFormulario(new FormData(e.currentTarget), turno)
     setError('')
     enviar(true)
     try {
-      const ruta = turno ? '/horario/crear' : curso ? '/curso/modificar' : '/curso/crear'
-      await solicitar(ruta, { method: curso && !turno ? 'PUT' : 'POST', body: JSON.stringify({ ...datos, curso_id: curso?.curso_id }) })
-      guardar(turno ? 'Horario añadido.' : curso ? 'Curso actualizado.' : 'Curso creado. Añade un horario para publicarlo.')
-    } catch (err) { setError((err as Error).message); enviar(false) }
+      const metodo = curso && !turno ? 'PUT' : 'POST'
+      await enviarDatos(ruta, { ...datos, curso_id: curso?.curso_id }, metodo)
+      guardar(aviso)
+    } catch (err) {
+      setError((err as Error).message)
+      enviar(false)
+    }
   }
+
   return <Panel titulo={titulo} cerrar={cerrar}>
     <form className="formulario" onSubmit={procesar}>
       {turno ? <>
@@ -44,7 +65,7 @@ export function Editor({ curso, turno, cerrar, guardar }: Edicion & { cerrar: ()
         <label>Módulos, uno por línea<textarea required name="modulos" rows={4} defaultValue={curso?.informacion.modulos.join('\n')}/></label>
       </>}
       {error && <p role="alert">{error}</p>}
-      <button disabled={ocupado} className="primario">{ocupado ? 'Guardando…' : turno ? 'Guardar horario' : 'Guardar curso'}</button>
+      <button disabled={ocupado} className="primario">{ocupado ? 'Guardando…' : etiqueta}</button>
     </form>
   </Panel>
 }

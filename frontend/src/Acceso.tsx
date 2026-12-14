@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, GraduationCap, Presentation, ShieldCheck } from 'lucide-react'
-import { enAWS, roles, solicitar, type Perfil, type Rol } from './modelo'
+import { enAWS, enviarDatos, roles, solicitar, type Perfil, type Rol } from './modelo'
 import Campus from './Campus'
 
 type Modo = 'login' | 'alumno'
@@ -23,27 +23,35 @@ export default function Acceso({ entrar }: { entrar: (usuario: Perfil) => void }
     }).catch(() => setError('No se pudo cargar la lista de instituciones.'))
   }, [])
 
-  async function enviar(e?: FormEvent<HTMLFormElement>, demo?: Rol) {
-    e?.preventDefault()
-    const campos = e ? Object.fromEntries(new FormData(e.currentTarget)) : {}
-    const rol = demo || (modo === 'login' ? campos.rol : modo)
-    const datos = { ...campos, tenant_id: campos.tenant_id || tenant, rol }
-    if (demo && !enAWS) Object.assign(datos, {
-      dni: { alumno: '10000001', instructor: '20000001', admin: '90000001' }[demo], password: 'CampusLocal!2026'
-    })
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const campos = Object.fromEntries(new FormData(e.currentTarget))
+    const rol = modo === 'login' ? campos.rol : 'alumno'
+    iniciar({ ...campos, tenant_id: tenant, rol })
+  }
+
+  function probar(rol: Rol) {
+    if (enAWS) return
+    const dni = { alumno: '10000001', instructor: '20000001', admin: '90000001' }[rol]
+    iniciar({ tenant_id: tenant, rol, dni, password: 'CampusLocal!2026' })
+  }
+
+  async function iniciar(datos: object) {
     setEsperando(true)
     setError('')
     try {
-      const opciones = { method: 'POST', body: JSON.stringify(datos) }
-      if (!demo && modo !== 'login') await solicitar('/usuario/crear', opciones)
-      entrar(await solicitar<Perfil>('/usuario/login', opciones))
+      if (modo === 'alumno') await enviarDatos('/usuario/crear', datos)
+      entrar(await enviarDatos<Perfil>('/usuario/login', datos))
     } catch (err) {
       setError((err as Error).message)
       setEsperando(false)
     }
   }
 
-  const demo = !enAWS
+  const alternativa = modo === 'login' ? 'alumno' : 'login'
+  const ayudaLocal = modo === 'login'
+    ? 'Elige tu institución y usa tu cuenta o un perfil de prueba.'
+    : 'Demo local. Usa datos ficticios y una contraseña de prueba.'
   return <main className="acceso">
     <section className="bienvenida">
       <span className="rotulo">CAMPUS VIRTUAL</span>
@@ -54,14 +62,14 @@ export default function Acceso({ entrar }: { entrar: (usuario: Perfil) => void }
     </section>
     <section className="entrada">
       <h2>{modo === 'login' ? 'Accede a tu campus' : acciones[modo]}</h2>
-      <p>{enAWS ? 'Elige tu institución. Usa datos ficticios para este proyecto universitario.' : modo === 'login' ? 'Elige tu institución y usa tu cuenta o un perfil de prueba.' : 'Demo local. Usa datos ficticios y una contraseña de prueba.'}</p>
+      <p>{enAWS ? 'Elige tu institución. Usa datos ficticios para este proyecto universitario.' : ayudaLocal}</p>
       <form key={modo} className="formulario" onSubmit={enviar}>
         <label>Institución<select aria-label="Institución" value={tenant} onChange={e => { setTenant(e.target.value); setError('') }}>
           {orgs.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
         </select></label>
-        {modo === 'login' && demo && <div className="rapido">
+        {modo === 'login' && !enAWS && <div className="rapido">
           <p>Probar sin registrarse</p>
-          <div>{perfiles.map(([rol, Icono]) => <button disabled={esperando} key={rol} type="button" onClick={() => enviar(undefined, rol)}>
+          <div>{perfiles.map(([rol, Icono]) => <button disabled={esperando} key={rol} type="button" onClick={() => probar(rol)}>
             <Icono size={22}/>{roles[rol]}</button>)}</div>
           <span>o con tu cuenta</span>
         </div>}
@@ -76,8 +84,7 @@ export default function Acceso({ entrar }: { entrar: (usuario: Perfil) => void }
         <button className="primario" disabled={esperando || (enAWS && !tenant)}>{acciones[modo]}<ArrowRight size={17}/></button>
       </form>
       <div className="alternativas">
-        {(['login','alumno'] as const).filter(m => m !== modo).map(m =>
-          <button key={m} onClick={() => { setModo(m); setError('') }}>{acciones[m]}</button>)}
+        <button onClick={() => { setModo(alternativa); setError('') }}>{acciones[alternativa]}</button>
       </div>
     </section>
   </main>

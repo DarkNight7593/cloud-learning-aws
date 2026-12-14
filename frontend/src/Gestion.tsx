@@ -1,19 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Plus, UsersRound } from 'lucide-react'
-import { roles, solicitar, type Rol } from './modelo'
+import { enviarDatos, roles, type Persona } from './modelo'
 import Panel from './Panel'
 
-type Persona = { full_name: string; rol: Rol; dni: string }
+type Props = {
+  usuarios: Persona[]
+  alCrear: (persona: Persona) => void
+}
 
-export function Usuarios({refresh}:{refresh:()=>void}) {
+export function Usuarios({ usuarios, alCrear }: Props) {
   const [abierto, abrir] = useState(false)
-  const [usuarios, cargar] = useState<Persona[]>([])
   const [error, setError] = useState('')
   const [aviso, informar] = useState('')
   const [guardando, guardar] = useState(false)
-  useEffect(() => {
-    if (abierto) solicitar<Persona[]>('/usuario/listar', {method:'POST',body:'{}'}).then(cargar).catch(e => setError(e.message))
-  }, [abierto])
 
   async function nuevo(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -22,10 +21,10 @@ export function Usuarios({refresh}:{refresh:()=>void}) {
     informar('')
     setError('')
     try {
-      const persona = await solicitar<Persona>('/usuario/crear', { method: 'POST', body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), rol:'instructor' }) })
-      cargar([...usuarios, persona])
+      const datos = Object.fromEntries(new FormData(form))
+      const persona = await enviarDatos<Persona>('/usuario/crear', { ...datos, rol: 'instructor' })
+      alCrear(persona)
       form.reset()
-      refresh()
       informar('Instructor registrado. Ya puede iniciar sesión.')
     } catch (err) { setError((err as Error).message) }
     finally { guardar(false) }

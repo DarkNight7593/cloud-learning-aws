@@ -1,7 +1,6 @@
-import { enAWS } from './modelo'
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Check, Clock3, X } from 'lucide-react'
-import { precio, solicitar, titulo, type Curso, type Rol } from './modelo'
+import { enAWS, enviarDatos, precio, titulo, type Curso, type Rol } from './modelo'
 
 type Props = {
   curso: Curso
@@ -13,7 +12,9 @@ type Props = {
 export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const matricula = rol === 'alumno' ? curso.matriculas[0] : undefined
-  const [turno, setTurno] = useState(curso.horarios.find(h => h.horario_id === matricula?.horario_id) ?? curso.horarios[0])
+  const asignado = curso.horarios.find(h => h.horario_id === matricula?.horario_id)
+  const [turno, setTurno] = useState(asignado ?? curso.horarios[0])
+  const horarios = matricula ? [turno] : curso.horarios
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -23,7 +24,6 @@ export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
   }, [])
 
   async function enviar(accion: 'reservado' | 'inscrito' | 'cancelado' | 'editado') {
-    const editar = accion === 'editado'
     const mensaje = {
       reservado: 'Reserva guardada. Puedes confirmar tu inscripción en Mis cursos.',
       inscrito: 'Inscripción confirmada. Tu horario está en Mis cursos.',
@@ -33,10 +33,12 @@ export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
     setEnviando(true)
     setError('')
     try {
-      await solicitar(editar ? '/horario/modificar' : '/compra/comprar', {
-        method: editar ? 'PUT' : 'POST',
-        body: JSON.stringify({ curso_id: curso.curso_id, ...(editar ? turno : { estado: accion, horario_id: turno.horario_id }) })
-      })
+      const curso_id = curso.curso_id
+      if (accion === 'editado') {
+        await enviarDatos('/horario/modificar', { curso_id, ...turno }, 'PUT')
+      } else {
+        await enviarDatos('/compra/comprar', { curso_id, horario_id: turno.horario_id, estado: accion })
+      }
       guardar(mensaje[accion])
     } catch (e) {
       setError((e as Error).message)
@@ -62,7 +64,7 @@ export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
       {!curso.horarios.length && <p>Aún no hay turnos. Añade un horario para que aparezca en el catálogo.</p>}
       {!!curso.horarios.length && <fieldset disabled={enviando || !!matricula}>
         <legend><Clock3 size={18}/>{matricula ? 'Tu horario' : rol === 'admin' ? 'Horarios' : 'Elige un horario'}</legend>
-        {curso.horarios.filter(h => !matricula || h.horario_id === turno.horario_id).map(h =>
+        {horarios.map(h =>
           <label className="turno" key={h.horario_id}>
             {rol !== 'admin' && <input type="radio" name="turno" checked={h.horario_id === turno.horario_id} onChange={() => setTurno(h)} />}
             <span>{h.dias.join(' y ')}</span>
@@ -76,17 +78,19 @@ export default function Detalle({ curso, rol, cerrar, guardar }: Props) {
       {rol !== 'alumno' && <section>
         <h3>Alumnos del curso</h3>
         {!curso.matriculas.length && <p>Aún no hay inscripciones.</p>}
-        {curso.matriculas.map(m => <p key={curso.matriculas.indexOf(m)}>{m.alumno_nombre} · {m.estado === 'inscrito' ? 'Inscripción confirmada' : 'Reserva pendiente'} · {curso.horarios.find(t => t.horario_id === m.horario_id)?.dias.join(' y ')}</p>)}
+        {curso.matriculas.map((m, i) => <p key={i}>{m.alumno_nombre} · {m.estado === 'inscrito' ? 'Inscripción confirmada' : 'Reserva pendiente'} · {curso.horarios.find(t => t.horario_id === m.horario_id)?.dias.join(' y ')}</p>)}
       </section>}
       {error && <p role="alert">{error}</p>}
       {rol === 'alumno' && <p className="nota">Simulación académica. No se realizará ningún cobro.</p>}
       <div className="fila acciones">
         <strong>{precio(curso)}</strong>
-        {rol === 'alumno' && (matricula?.estado === 'inscrito' ? <b className="estado"><Check size={16}/> Inscrito</b> :
-          matricula ? <>
-            <button className="cancelar" disabled={enviando} onClick={() => enviar('cancelado')}>Cancelar reserva</button>
-            <button className="primario" disabled={enviando} onClick={() => enviar('inscrito')}>Confirmar inscripción</button>
-          </> : <button className="primario" disabled={enviando} onClick={() => enviar('reservado')}>Reservar curso</button>)}
+        {rol === 'alumno' && !matricula &&
+          <button className="primario" disabled={enviando} onClick={() => enviar('reservado')}>Reservar curso</button>}
+        {matricula?.estado === 'reservado' && <>
+          <button className="cancelar" disabled={enviando} onClick={() => enviar('cancelado')}>Cancelar reserva</button>
+          <button className="primario" disabled={enviando} onClick={() => enviar('inscrito')}>Confirmar inscripción</button>
+        </>}
+        {matricula?.estado === 'inscrito' && <b className="estado"><Check size={16}/> Inscrito</b>}
         {rol === 'instructor' && turno && <button className="primario" disabled={enviando} onClick={() => enviar('editado')}>Guardar horario</button>}
       </div>
     </div>

@@ -15,12 +15,14 @@ export type Curso = {
 }
 export type Catalogo = { cursos: Curso[]; perfil: { rol: Rol; full_name: string; tenant: string } }
 
-export type Perfil = { rol: Rol; tenant: string; dni: string; full_name: string }
+export type Persona = { rol: Rol; dni: string; full_name: string }
+export type Perfil = Persona & { tenant: string }
 export const nombres: Record<string, string> = { udemy: 'Udemy', cursarplus: 'CursarPlus', edutec: 'Edutec' }
 export const roles = { alumno: 'Estudiante', instructor: 'Instructor', admin: 'Administrador' }
 export const titulo = (curso: Curso) => curso.nombre.replace(/^Curso de /, '')
 export const precio = (curso: Curso) => 'S/ ' + curso.precio.toFixed(2)
 
+// Solo los catálogos de ejemplo codifican la categoría en el identificador.
 export function categoria(curso: Curso) {
   if (!/^(udemy|cursarplus)-\d{2}$/.test(curso.curso_id)) return 'Institucional'
   const id = Number(curso.curso_id.split('-')[1])
@@ -41,8 +43,16 @@ export async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Pr
     ...opciones,
     headers: { 'Content-Type': 'application/json', 'X-Campus': 'web' }
   })
+  // Al abrir la página es normal que todavía no haya sesión.
   if (res.status === 401 && ruta === '/usuario/validar') return null as T
   if (res.status === 401 && ruta !== '/usuario/login') window.dispatchEvent(new Event('sesion-finalizada'))
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'No se pudo completar la operación.')
+  if (!res.ok) {
+    const datos = await res.json().catch(() => ({}))
+    throw new Error(datos.error || 'No se pudo completar la operación.')
+  }
   return res.json()
+}
+
+export function enviarDatos<T>(ruta: string, datos: object = {}, method: 'POST' | 'PUT' | 'DELETE' = 'POST') {
+  return solicitar<T>(ruta, { method, body: JSON.stringify(datos) })
 }

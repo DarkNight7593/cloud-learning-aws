@@ -8,6 +8,7 @@ const estilos = [
 ] as const
 
 export default function Portada({ curso }: { curso: Curso }) {
+  // El identificador mantiene la misma portada al ordenar o filtrar.
   const indice = categoria(curso) === 'Institucional' ? 9 : Number(curso.curso_id.split('-')[1]) - 1
   const ciencias = curso.curso_id.startsWith('cursarplus')
   const [tema, Simbolo] = estilos[indice % estilos.length]

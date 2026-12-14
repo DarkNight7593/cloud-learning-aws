@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { BookOpen, CalendarDays, Plus, UsersRound } from 'lucide-react'
 import { Editor, type Edicion } from './Editor'
 import Detalle from './Detalle'
-import { solicitar, titulo, type Catalogo, type Curso } from './modelo'
+import { enviarDatos, solicitar, titulo, type Catalogo, type Curso } from './modelo'
 import './gestion.css'
+
+const sections = { Cursos: BookOpen, Horarios: CalendarDays, Estudiantes: UsersRound }
 
 export default function Instructor() {
   const [courses, setCourses] = useState<Curso[]>([])
@@ -18,35 +20,46 @@ export default function Instructor() {
   useEffect(() => {
     const controller = new AbortController()
     solicitar<Catalogo>('/curso/listar', { signal: controller.signal }).then(r => {
-      setCourses(r.cursos); setLoading(false)
-    }).catch(e => { if (!controller.signal.aborted) { setError(e.message); setLoading(false) } })
+      setCourses(r.cursos)
+    }).catch(e => {
+      if (!controller.signal.aborted) setError(e.message)
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false)
+    })
     return () => controller.abort()
   }, [revision])
 
   function saved(text: string) {
-    edit(undefined); show(undefined); setMessage(text); setError(''); reload(n => n + 1)
+    edit(undefined)
+    show(undefined)
+    setMessage(text)
+    setError('')
+    reload(n => n + 1)
   }
 
   async function remove(c: Curso, horario_id?: string) {
     if (!window.confirm('¿Eliminar ' + (horario_id ? 'el horario de ' : '') + titulo(c) + '?')) return
     try {
-      await solicitar(horario_id ? '/horario/eliminar' : '/curso/eliminar', {
-        method:'DELETE',body:JSON.stringify({ curso_id:c.curso_id, horario_id }) })
+      const endpoint = horario_id ? '/horario/eliminar' : '/curso/eliminar'
+      await enviarDatos(endpoint, { curso_id: c.curso_id, horario_id }, 'DELETE')
       saved(horario_id ? 'Horario eliminado.' : 'Curso eliminado.')
     } catch(e) { setError((e as Error).message) }
   }
 
-  const inscripciones = courses.reduce((n,c) => n+c.matriculas.length,0)
+  const inscripciones = courses.reduce((n, c) => n + c.matriculas.length, 0)
+  const horarios = courses.reduce((n, c) => n + c.horarios.length, 0)
   const visible = courses.filter(c => c.nombre.toLowerCase().includes(filter.toLowerCase()))
   return <>
-    <nav aria-label="Docencia">{['Cursos','Horarios','Estudiantes'].map((name,i) => {
-      const Icon = [BookOpen,CalendarDays,UsersRound][i]
-      return <button key={name} aria-pressed={view === name} onClick={() => setView(name)}><Icon size={17}/>{name}</button>
-    })}</nav>
+    <nav aria-label="Docencia">
+      {Object.entries(sections).map(([name, Icon]) =>
+        <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>
+          <Icon size={17}/>{name}
+        </button>)}
+    </nav>
     <main className="gestion">
       <section className="cabecera">
         <div><span className="rotulo">DOCENCIA</span><h1>{view === 'Cursos' ? 'Cursos a mi cargo' : view}</h1>
-          <p>{courses.length} cursos · {courses.reduce((n,c) => n+c.horarios.length,0)} horarios · {inscripciones} {inscripciones === 1 ? 'inscripción' : 'inscripciones'}</p></div>
+          <p>{courses.length} cursos · {horarios} horarios · {inscripciones} {inscripciones === 1 ? 'inscripción' : 'inscripciones'}</p></div>
         <button className="primario" onClick={() => edit({})}><Plus size={18}/>Crear curso</button>
       </section>
       <input className="filtrar" placeholder="Buscar entre mis cursos" aria-label="Buscar entre mis cursos" value={filter} onChange={e => search(e.target.value)}/>

@@ -7,6 +7,7 @@ export default function Panel({ titulo, cerrar, children, ancho = false }: {
   const dialogo = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const nodo = dialogo.current!
+    // El diálogo nativo gestiona el foco y la tecla Escape.
     nodo.showModal()
     return () => nodo.close()
   }, [])
