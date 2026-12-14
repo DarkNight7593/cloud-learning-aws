@@ -25,22 +25,38 @@ def index(tenant):
     return f"http://127.0.0.1:{int(port)}/cursos"
 
 
+def ensure_container(tenant):
+    name = "campus-" + tenant
+    names = docker("ps", "-a", "--filter", "label=campus.search", "--format", "{{.Names}}").splitlines()
+    if name in names:
+        return
+    if len(names) >= int(os.getenv("MAX_TENANTS", "3")):
+        raise HTTPException(409, "Límite de organizaciones alcanzado.")
+
+    # El puerto asignado por Docker solo se publica en la interfaz local.
+    docker(
+        "run", "-d", "--name", name, "--label", "campus.search",
+        "--restart", "unless-stopped", "--memory", "950m",
+        "-p", "127.0.0.1::9200",
+        "-v", name + ":/usr/share/elasticsearch/data",
+        "-e", "discovery.type=single-node",
+        "-e", "xpack.security.enabled=false",
+        "-e", "xpack.ml.enabled=false",
+        "-e", "ingest.geoip.downloader.enabled=false",
+        "-e", "ES_JAVA_OPTS=-Xms320m -Xmx320m",
+        "elasticsearch:8.19.10",
+    )
+
+
 def prepare(tenant):
+    # Dos solicitudes simultáneas no deben crear el mismo índice.
     with LOCK:
         if not SHARED:
-            name = "campus-" + tenant
-            names = docker("ps", "-a", "--filter", "label=campus.search", "--format", "{{.Names}}").splitlines()
-            if name not in names:
-                if len(names) >= int(os.getenv("MAX_TENANTS", "3")):
-                    raise HTTPException(409, "Límite de organizaciones alcanzado.")
-                docker("run", "-d", "--name", name, "--label", "campus.search",
-                       "--restart", "unless-stopped", "--memory", "950m", "-p", "127.0.0.1::9200",
-                       "-v", name + ":/usr/share/elasticsearch/data",
-                       "-e", "discovery.type=single-node", "-e", "xpack.security.enabled=false",
-                       "-e", "xpack.ml.enabled=false", "-e", "ingest.geoip.downloader.enabled=false",
-                       "-e", "ES_JAVA_OPTS=-Xms320m -Xmx320m", "elasticsearch:8.19.10")
+            ensure_container(tenant)
             index.cache_clear()
         url = index(tenant)
-        if requests.head(url, timeout=3).status_code == 404:
+        status = requests.head(url, timeout=3)
+        if status.status_code == 404:
             requests.put(url, json=MAPPING, timeout=10).raise_for_status()
-        return requests.head(url, timeout=3).ok
+            status = requests.head(url, timeout=3)
+        return status.ok

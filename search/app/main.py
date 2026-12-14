@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from requests import RequestException
 
 from .routes import router
@@ -9,7 +10,6 @@ app.include_router(router)
 
 @app.exception_handler(RequestException)
 async def unavailable(request, error):
-    from fastapi.responses import JSONResponse
     return JSONResponse({"error": "Índice no disponible."}, status_code=503)
 
 

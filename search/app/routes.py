@@ -35,6 +35,7 @@ def remove(tenant: Tenant, course: Course):
 @router.post("/buscar")
 def search(data: Search):
     filters = [{"range": {"precio": {"gte": data.precio_min, "lte": data.precio_max}}}]
+    # El nombre pesa más y los prefijos permiten buscar mientras se escribe.
     matches = [
         {"multi_match": {"query": data.q, "fields": ["nombre^3", "descripcion", "instructor_nombre"],
                          "fuzziness": "AUTO"}},

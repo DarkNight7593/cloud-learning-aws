@@ -15,35 +15,57 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 routes = {}
 
 
+def create_tables(resources, existing):
+    for resource in resources.values():
+        if resource["Type"] != "AWS::DynamoDB::Table":
+            continue
+        # La API de DynamoDB Local recibe propiedades distintas a CloudFormation.
+        props = resource["Properties"].copy()
+        props["TableName"] = props["TableName"].replace("${sls:stage}", "local")
+        props.pop("TimeToLiveSpecification", None)
+        if "StreamSpecification" in props:
+            props["StreamSpecification"] = {**props["StreamSpecification"], "StreamEnabled": True}
+        if props["TableName"] not in existing:
+            db.create_table(**props)
+
+
+def register_routes(module, functions):
+    for fn in functions.values():
+        handler = getattr(module, fn["handler"].split(".")[-1])
+        for event in fn["events"]:
+            http = event["http"]
+            # El adaptador local no puede validar firmas IAM.
+            if not http.get("authorizer"):
+                routes[(http["method"].upper(), http["path"])] = handler
+
+
+def prepare_catalog(tenant, name):
+    key = {"tenant_id": tenant}
+    org_table = table("org")
+    existing = org_table.get_item(Key=key).get("Item", {})
+    if existing.get("initialized"):
+        # Al reiniciar, conserva los cambios del usuario y comprueba el buscador.
+        provision(tenant, name)
+        return
+    seed(tenant)
+    org_table.update_item(
+        Key=key,
+        UpdateExpression="SET initialized=:ready",
+        ExpressionAttributeValues={":ready": True},
+    )
+
+
 def bootstrap():
+    modules = {"organizations": org, "users": users}
     existing = db.meta.client.list_tables()["TableNames"]
     for file in Path("services").glob("*/serverless.yml"):
         config = yaml.safe_load(file.read_text())
-        for resource in config["resources"]["Resources"].values():
-            if resource["Type"] != "AWS::DynamoDB::Table":
-                continue
-            props = resource["Properties"]
-            props["TableName"] = props["TableName"].replace("${sls:stage}", "local")
-            props.pop("TimeToLiveSpecification", None)
-            if "StreamSpecification" in props:
-                props["StreamSpecification"]["StreamEnabled"] = True
-            if props["TableName"] not in existing:
-                db.create_table(**props)
-        if file.parent.name in ("organizations", "users"):
-            module = org if file.parent.name == "organizations" else users
-            for fn in config["functions"].values():
-                for event in fn["events"]:
-                    http = event["http"]
-                    if http.get("authorizer"):
-                        continue
-                    routes[(http["method"].upper(), http["path"])] = getattr(module, fn["handler"].split(".")[-1])
-    for tenant in CATALOGS:
-        if not table("org").get_item(Key={"tenant_id":tenant}).get("Item",{}).get("initialized"):
-            seed(tenant)
-            table("org").update_item(Key={"tenant_id":tenant},UpdateExpression="SET initialized=:y",
-                                     ExpressionAttributeValues={":y": True})
-        else:
-            provision(tenant, CATALOGS[tenant])
+        create_tables(config["resources"]["Resources"], existing)
+        module = modules.get(file.parent.name)
+        if module:
+            register_routes(module, config["functions"])
+    for tenant, name in CATALOGS.items():
+        prepare_catalog(tenant, name)
 
 
 @app.get("/health")
@@ -56,8 +78,12 @@ async def gateway(path: str, request: Request):
     action = routes.get((request.method, "/" + path))
     if not action:
         return Response(status_code=404)
-    event = {"httpMethod": request.method, "headers": dict(request.headers),
-             "body": (await request.body()).decode(), "queryStringParameters":dict(request.query_params)}
+    event = {
+        "httpMethod": request.method,
+        "headers": dict(request.headers),
+        "body": (await request.body()).decode(),
+        "queryStringParameters": dict(request.query_params),
+    }
     result = await run_in_threadpool(action, event, None)
     return Response(result["body"], status_code=result["statusCode"], headers=result["headers"])
 
