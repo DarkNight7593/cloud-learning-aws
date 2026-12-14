@@ -55,9 +55,7 @@ flowchart LR
   C --> D["8 · Balanceador y dos webs"]
 ```
 
-**Requisitos.** Git Bash, AWS CLI v2, Node.js 22 o superior, Serverless Framework v4 autenticado y Python 3.11 o superior. Usa un perfil con permisos de despliegue e IAM. Las EC2 clonan el commit de `main` publicado en GitHub. El repositorio debe ser público y la copia local estar limpia y sincronizada.
-
-**Cuota.** Las dos `t4g.micro` web y la `t4g.small` de búsqueda requieren [6 vCPU disponibles](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html). Con `FRONTEND_INSTANCES=1` bastan 4 vCPU y se conserva el balanceador. Las EC2, el balanceador, las IPv4 y los discos pueden consumir créditos incluso sin visitas.
+**Requisitos.** Git Bash, AWS CLI v2, Node.js 22 o superior, Serverless Framework v4 autenticado y Python 3.11 o superior. Usa un perfil con permisos de despliegue e IAM. El repositorio debe ser público y la copia local estar limpia y sincronizada con `main`.
 
 ### Configurar el entorno
 
@@ -68,12 +66,7 @@ python3 -m pip install -r ingestion/requirements.txt
 
 Edita `.env` a partir del [ejemplo](.env.example). Indica tu perfil en `AWS_PROFILE` u omite esa línea en CloudShell. Por defecto se usa `us-east-1` y el entorno `dev`. No guardes credenciales en Git.
 
-| Variable | Cuándo usarla |
-|---|---|
-| `CERTIFICATE_ARN` | Para HTTPS, indica el ARN de un certificado ACM de la misma región que cubra tu dominio. El balanceador redirige HTTP a HTTPS. |
-| `PUBLIC_DOMAIN` | Con certificado, indica el dominio sin `https://`. El script muestra esa URL. Configura el DNS del dominio hacia la salida `Host` del balanceador. |
-| `REPOSITORY_URL` | Opcional si `origin` ya apunta por HTTPS al repositorio público. Si usas SSH, indica aquí la URL HTTPS de GitHub. |
-| `ALLOW_HTTP_DEMO` | Por defecto es `false` y bloquea el despliegue sin certificado. Para una prueba sin dominio, deja las dos variables HTTPS comentadas y usa `true`. HTTP transmite credenciales y sesiones sin cifrar. Usa solo datos ficticios. |
+Las EC2 clonan el commit de `main` del remoto `origin` de GitHub (HTTPS o SSH). Para la demo, pon `ALLOW_HTTP_DEMO=true` en `.env`. El balanceador ofrece **HTTP sin cifrar**. Usa solo identidades y contraseñas ficticias. Mantén el valor en `false` si no quieres habilitar la demo.
 
 ### Crear, probar y retirar
 
@@ -84,9 +77,17 @@ Edita `.env` a partir del [ejemplo](.env.example). Indica tu perfil en `AWS_PROF
 ./deploy.sh admin udemy
 ```
 
-Verifica cuenta y región con `check` antes de ejecutar `all`. Espera a que las dos webs estén saludables. `seed` carga tres cursos en Udemy, un instructor, un alumno, una reserva y una matrícula. Las cuentas de ejemplo tienen contraseñas aleatorias. Crea tu acceso con `admin udemy`.
+Verifica cuenta y región con `check` antes de ejecutar `all`. Espera a que ambas webs respondan. En AWS, `seed` prepara **Udemy y CursarPlus**, cada una con tres cursos, un instructor, un alumno, una reserva y una matrícula. Las cuentas de ejemplo tienen contraseñas aleatorias.
 
-**Al terminar, `./deploy.sh destroy` elimina las siete pilas y todos sus datos**, incluidas las cuentas y las compras. Espera a que se procesen las compras pendientes y confirma cuenta, región y entorno. Revisa los registros y artefactos que queden fuera de las pilas. Para repetir la prueba, ejecuta `all`, `seed` y `admin udemy`.
+### Crear otra institución
+
+Desde la terminal del operador, ejecuta `./deploy.sh admin mi-campus`. Escribe el DNI ficticio de ocho dígitos, el nombre y la contraseña del administrador. Si la institución es nueva, el comando crea su índice y la registra sin cursos. Si ya existe, añade un administrador sin sobrescribir cuentas. Usa un identificador de 3 a 32 caracteres que empiece por una letra y contenga solo letras minúsculas de la a a la z, números o guiones.
+
+Para administrar CursarPlus, usa `./deploy.sh admin cursarplus`. Para añadir un tercer catálogo de ejemplo, ejecuta `./deploy.sh seed edutec`. Cada administrador pertenece a una sola institución.
+
+### Retirar la demo en AWS
+
+Espera a que se procesen las compras pendientes. **`./deploy.sh destroy` elimina las siete pilas y todos sus datos** al confirmar cuenta, región y entorno. Revisa los registros y artefactos que queden fuera de las pilas. Para repetir la prueba, ejecuta `all`, `seed` y `admin udemy`.
 
 <details>
 <summary>Estado, actualizaciones y recuperación</summary>

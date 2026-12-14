@@ -165,7 +165,7 @@ def seed(tenant):
 # Solicita los datos por terminal y registra un administrador sin reemplazar otro.
 def admin(tenant):
     if not TENANT.fullmatch(tenant):
-        raise ValueError("Identificador inválido.")
+        raise ValueError("Usa entre 3 y 32 letras minúsculas, números o guiones. Empieza con una letra.")
     dni = input("DNI de 8 dígitos: ").strip()
     name = input("Nombre: ").strip()
     password = getpass.getpass("Contraseña de 10 a 128 caracteres: ")
@@ -185,6 +185,13 @@ def admin(tenant):
     )
 
 
+# Carga dos catálogos de prueba por defecto o solo el solicitado.
+def seed_catalogs(tenant=None):
+    catalogs = (tenant,) if tenant else ("udemy", "cursarplus")
+    for key in catalogs:
+        seed(key)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["seed", "admin"])
@@ -195,4 +202,4 @@ if __name__ == "__main__":
     else:
         if args.tenant and args.tenant not in CATALOGS:
             parser.error("Elige udemy, cursarplus o edutec.")
-        seed(args.tenant or "udemy")
+        seed_catalogs(args.tenant)
