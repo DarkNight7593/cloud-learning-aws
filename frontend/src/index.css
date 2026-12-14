@@ -170,3 +170,9 @@ legend { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-
   .campus { width: 100px }
   .turno { font-size: 12px }
 }
+
+.limites { margin-top: 18px; font-size: 14px; color: var(--gris) }
+.limites label { display: inline-grid; gap: 5px; margin: 10px 12px 0 0 }
+.limites input { padding: 7px; background: white; border: 1px solid var(--borde); border-radius: 7px }
+@media(max-width:1160px) { .pagina nav { position: static; height: 48px; gap: 14px } }
+@media(max-width:390px) { .pagina nav button svg { display:none } }
