@@ -12,7 +12,7 @@ El formulario solicita organización, perfil, DNI de ocho dígitos y contraseña
 
 ## Sesión
 
-Las contraseñas se procesan con PBKDF2-HMAC-SHA256 y una sal aleatoria por cuenta. Cada sesión dura una hora. Solo se guarda el hash SHA-256 del token aleatorio. Los dos servidores web comparten la misma sesión mediante DynamoDB.
+Las contraseñas se procesan con PBKDF2-HMAC-SHA256 y una sal aleatoria por cuenta. Cada sesión dura una hora. Solo se guarda el hash SHA-256 del token aleatorio. Si se activa una segunda EC2 web, ambas instancias consultan la misma sesión en DynamoDB.
 
 La cookie `campus` usa `HttpOnly` y `SameSite=Strict`. En AWS exige `Secure` por defecto. Solo se admite HTTP al activar expresamente el modo de demostración. No uses credenciales reales con ese modo.
 

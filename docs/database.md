@@ -32,4 +32,4 @@ Los cambios de precio respetan el precio de una inscripción confirmada. La edic
 
 Las tablas de cursos, horarios y compras publican la imagen anterior y nueva. Los [consumidores](../services/streams/serverless.yml) procesan lotes de cinco registros. Los de curso y horario vuelven a leer las tablas para reconstruir el documento. El de compras mantiene un objeto privado por clave de compra y retira el de una reserva cancelada. Es una proyección del estado actual, sin historial de auditoría inmutable.
 
-Los objetos de compras incluyen información del alumno. En el laboratorio solo deben utilizarse datos ficticios.
+Los objetos de compras incluyen información del alumno. Usa únicamente datos ficticios durante las pruebas.

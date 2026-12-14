@@ -13,7 +13,7 @@ flowchart TD
   U[Estudiante · Instructor · Administrador] --> ALB[Application Load Balancer]
   subgraph VPC["VPC · Dos zonas de disponibilidad"]
     ALB --> A[EC2 A · React y Nginx]
-    ALB --> B[EC2 B · React y Nginx]
+    ALB -.-> B[EC2 B opcional · React y Nginx]
     SEARCH[EC2 · FastAPI y Elasticsearch]
   end
   A & B --> API[API Gateway]
@@ -43,7 +43,9 @@ Los cambios de cursos y horarios reconstruyen el [documento de búsqueda](servic
 
 El [script de despliegue](deploy.sh) coordina **7 pilas de CloudFormation por entorno**. Primero prepara la red y la búsqueda. Luego despliega las cinco API y los consumidores. Al final actualiza la pila de infraestructura con las URL de las API para configurar la web.
 
-La [guía de despliegue](docs/deployment.md) incluye el diagrama, la función de cada script y los requisitos de AWS Academy y de una cuenta propia. Para el despliegue real, configura `.env`, comprueba la cuenta con `./deploy.sh check` y ejecuta `./deploy.sh all`. Se necesita una rama `main` pública y permisos para crear recursos facturables.
+Para desplegar en tu cuenta personal, copia [`.env.example`](.env.example) a `.env` y configura tu perfil de AWS CLI. Desde Git Bash, comprueba la cuenta con `./deploy.sh check`. Una vez publicada la rama `main` y configurado el acceso web, `./deploy.sh all` crea los recursos.
+
+La configuración inicial usa una EC2 web y otra de búsqueda. Puedes añadir una segunda EC2 web con `FRONTEND_INSTANCES=2`. Revisa [permisos, cuotas y consumo de créditos](docs/deployment.md#desplegar-en-una-cuenta-personal) antes de desplegar.
 
 ## Portales
 

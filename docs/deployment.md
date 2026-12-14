@@ -11,7 +11,7 @@ flowchart TD
     A["1 · campus-infra-dev<br/>Red y EC2 de búsqueda"]
     B["2 a 6 · Cinco pilas de API<br/>Usuarios, organizaciones, horarios, cursos y compras"]
     C["7 · sync-elasticsearch-dev<br/>Tres consumidores y un bucket de compras"]
-    D["8 · Actualización de campus-infra-dev<br/>Balanceador y dos EC2 web"]
+    D["8 · Actualización de campus-infra-dev<br/>Balanceador y una o dos EC2 web"]
     A -->|Subredes privadas y acceso al buscador| B
     B -->|Eventos de cursos, horarios y compras| C
     B -->|Cinco URL para Nginx| D
@@ -36,7 +36,7 @@ Para leer un manifiesto, empieza por `service` (nombre) y `provider` (entorno y 
 
 ### Qué hace cada script
 
-Desde tu PC o la terminal del laboratorio, usa [deploy.sh](../deploy.sh). Los demás scripts se cargan desde él, se ejecutan en EC2 o forman parte de las pruebas.
+Desde Git Bash en tu PC o desde AWS CloudShell, usa [deploy.sh](../deploy.sh). Los demás scripts se cargan desde él, se ejecutan en EC2 o forman parte de las pruebas.
 
 | Dónde se ejecuta | Script | Responsabilidad |
 |---|---|---|
@@ -52,16 +52,22 @@ Desde tu PC o la terminal del laboratorio, usa [deploy.sh](../deploy.sh). Los de
 | Local o CI | [scripts/test.sh](../scripts/test.sh) | Revisa los scripts y ejecuta las pruebas con Docker. Escribe datos ficticios en la demo. |
 | Local o CI | [tests/contracts/packages.sh](../tests/contracts/packages.sh) | Comprueba los paquetes de cada servicio. Simula las respuestas de AWS y Serverless. |
 
-## Desplegar en una cuenta
+## Desplegar en una cuenta personal
 
-A partir de aquí se necesitan permisos reales. El despliegue crea recursos facturables. Revisa el presupuesto y las cuotas de la cuenta. Las restricciones de Academy dependen del laboratorio.
+**El plan gratuito dura hasta seis meses o hasta agotar los créditos, lo que ocurra primero.** Revisa el saldo y la fecha de vencimiento en [AWS Billing](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html). Las instancias y el [balanceador](https://aws.amazon.com/elasticloadbalancing/pricing/) pueden consumir créditos aunque no haya usuarios conectados. Comprueba qué servicios admite tu cuenta y retira los recursos al terminar la prueba.
+
+### Configuración inicial
+
+- **Web**. Una [`t3.micro`](https://aws.amazon.com/ec2/instance-types/t3/) detrás del balanceador. La red abarca dos zonas.
+- **Búsqueda**. Una [`c7i-flex.large`](https://aws.amazon.com/ec2/instance-types/c7i/) con 4 GiB para FastAPI y hasta tres contenedores de Elasticsearch. Para una prueba breve basta con una institución.
+- **Cuota**. El conjunto usa 4 vCPU. Con `FRONTEND_INSTANCES=2` usa 6 vCPU y reparte el tráfico entre dos servidores web. Verifica la [cuota regional de EC2 bajo demanda](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html), los [tipos de instancia y la imagen de Ubuntu admitidos](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) antes de iniciar.
 
 ### 1. Requisitos
 
 - Bash, Git, AWS CLI v2, Node.js 22 y Serverless Framework v4 autenticado. En Windows usa Git Bash o WSL con todas las herramientas en la misma terminal. La instalación de la CLI y su inicio de sesión son independientes del perfil de AWS.
 - Python 3.11 o superior con las [dependencias de ingesta](../ingestion/requirements.txt) para `admin`, `seed` y `reindex`.
 - Una copia limpia de `main` ya publicada en un repositorio público de GitHub. La URL HTTPS debe ser la de `origin` o estar definida en `REPOSITORY_URL`. Las EC2 descargan el SHA exacto del despliegue.
-- Permisos para CloudFormation, Lambda, API Gateway REST, EC2, VPC, S3, DynamoDB, CloudWatch Logs, lectura del parámetro SSM de Ubuntu y uso de los roles correspondientes. En Standard se necesita crear roles y perfiles. En Academy comprueba `LabRole` y `LabInstanceProfile`, permisos de delegación, cuotas y tipos de instancias.
+- Permisos para CloudFormation, Lambda, API Gateway REST, EC2, VPC, S3, DynamoDB, CloudWatch Logs, lectura del parámetro SSM de Ubuntu y uso de los roles correspondientes. El operador necesita permisos de IAM para crear y gestionar los roles y el perfil de EC2, así como delegar los roles con `iam:PassRole`.
 - Para HTTPS, un certificado de ACM en la región elegida y control del dominio. Configura el registro DNS hacia el nombre del balanceador mostrado por `status`.
 
 Consulta las referencias sobre [recursos de Serverless](https://www.serverless.com/framework/docs/providers/aws/guide/resources), [roles de ejecución](https://www.serverless.com/framework/docs/providers/aws/guide/iam) y [arranque de EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html).
@@ -74,16 +80,9 @@ cp .env.example .env
 
 Edita el archivo como texto plano, sin comillas ni espacios alrededor de `=`. Se excluye de Git. No pegues claves ni tokens en el repositorio.
 
-| Entorno | AWS_MODE | AWS_PROFILE |
-|---|---|---|
-| PC con Learner Lab | academy | academy |
-| Terminal autenticada del laboratorio | academy | Omitir la línea |
-| PC con cuenta propia | standard | Nombre del perfil local |
-| CloudShell de cuenta propia | standard | Omitir la línea |
+En tu PC, cambia `AWS_PROFILE=personal` por el nombre del [perfil de AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html) que tengas configurado. Si usas el perfil predeterminado, indica `AWS_PROFILE=default`. En CloudShell elimina esa línea para utilizar la sesión de la consola. Comprueba que no haya credenciales de otra cuenta en las variables de entorno.
 
-El perfil temporal de Academy debe incluir las tres credenciales de la sesión en el [archivo de perfiles de AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html). Renuévalas al caducar. No mezcles variables de credenciales de otra cuenta con el perfil elegido.
-
-El archivo de ejemplo usa `us-east-1`, el entorno `dev`, dos `t3.micro` para la web y una `t3.medium` para búsqueda. Se admite una o dos instancias web. El ALB sigue necesitando dos zonas.
+Por defecto se usan la región `us-east-1` y el entorno `dev`. Los roles de Lambda y el perfil de EC2 se crean en tu cuenta durante el despliegue.
 
 Elige una modalidad de acceso antes de publicar la web.
 
@@ -94,10 +93,15 @@ Elige una modalidad de acceso antes de publicar la web.
 
 ```bash
 ./deploy.sh check
+```
+
+Comprueba que la cuenta y la región mostradas sean las que elegiste. El comando valida la identidad y las herramientas. Los permisos para crear recursos se comprueban durante el despliegue.
+
+```bash
 ./deploy.sh all
 ```
 
-`check` comprueba la identidad, las herramientas y los roles de Academy cuando corresponda. El permiso de creación se confirma durante el despliegue. `all` ejecuta las ocho operaciones de despliegue y muestra el estado al terminar. El primer arranque puede demorar varios minutos. Si una fase falla, revisa los eventos de esa pila antes de repetirla.
+El script ejecuta las ocho operaciones y muestra el estado al terminar. El primer arranque puede demorar varios minutos. Si una fase falla, revisa los eventos de esa pila antes de repetirla.
 
 ### 4. Preparar la primera organización
 
@@ -146,7 +150,7 @@ El [script de recuperación](../scripts/reindex.py) prepara el índice de cada i
 
 ### 7. Diagnóstico y retirada
 
-- **Acceso denegado**. Identifica la acción indicada por AWS. Revisa la política de la sesión, el rol y los límites del laboratorio. La consola aplica las mismas restricciones.
+- **Acceso denegado**. Identifica la acción indicada por AWS. Revisa la política de la sesión, el rol y las restricciones de tu cuenta. La consola aplica las mismas restricciones.
 - **Destino no saludable**. Consulta `/var/log/cloud-init-output.log`, el estado de Docker y los listeners. En búsqueda revisa `journalctl -u campus-search` y la memoria de la EC2.
 - **Índice sin datos**. Revisa primero la creación de la organización, la conectividad interna y los registros de los Streams.
 
