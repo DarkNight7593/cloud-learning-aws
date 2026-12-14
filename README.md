@@ -6,49 +6,85 @@ Plataforma de matrícula para varias instituciones. El administrador gestiona us
 
 ## Arquitectura en AWS
 
+**5 API REST · 29 funciones Lambda para las API · 6 tablas DynamoDB · 3 consumidores de eventos**
+
+El balanceador distribuye el tráfico entre dos instancias EC2 en distintas zonas de disponibilidad. [Nginx](frontend/nginx/default.conf.template) sirve la aplicación React y dirige cada petición a la API de su servicio.
+
 ```mermaid
 flowchart TD
-  U[Navegador] --> ALB[Application Load Balancer]
-  subgraph VPC["VPC · Dos zonas de disponibilidad"]
-    ALB --> A["EC2 A · React y Nginx"]
-    ALB --> B["EC2 B · React y Nginx"]
-    S["EC2 · FastAPI y Elasticsearch"]
+  Web["Navegador"] --> ALB["Application Load Balancer"]
+  ALB --> Front["2 EC2 · React y Nginx"]
+  subgraph GW["Amazon API Gateway · 5 API REST"]
+    U["api-usuario"]
+    O["api-org"]
+    C["api-curso"]
+    H["api-horario"]
+    P["api-compras"]
   end
-  A --> G["API Gateway · 5 API REST"]
-  B --> G
-  G --> L["29 funciones Lambda"]
-  L -->|Búsqueda privada| S
-  subgraph DB["DynamoDB · 6 tablas"]
-    ID[("Identidad<br/>t_org · t_usuario · t_token")]
-    CAT[("Catálogo<br/>t_curso · t_horario")]
-    ORD[("Matrículas<br/>t_compras")]
+  Front --> U
+  Front --> O
+  Front --> C
+  Front --> H
+  Front --> P
+  U --> LU["Usuarios<br/>7 Lambda"]
+  O --> LO["Instituciones<br/>5 Lambda"]
+  C --> LC["Cursos<br/>6 Lambda"]
+  H --> LH["Horarios<br/>6 Lambda"]
+  P --> LP["Compras<br/>5 Lambda"]
+  subgraph DB["DynamoDB · Tablas por servicio"]
+    TU[("t_usuario")]
+    TT[("t_token")]
+    TO[("t_org")]
+    TC[("t_curso")]
+    TH[("t_horario")]
+    TP[("t_compras")]
   end
-  L --> ID
-  L --> CAT
-  L --> ORD
-  CAT -->|Streams| C["2 Lambda de indexación"]
-  C --> S
-  ORD -->|Stream| P["Lambda de compras"]
-  P --> F[("S3 privado")]
+  LU --> TU
+  LU --> TT
+  LO --> TO
+  LC --> TC
+  LH --> TH
+  LP --> TP
+  TC -->|Stream| IC["Lambda de cursos"]
+  TH -->|Stream| IH["Lambda de horarios"]
+  TP -->|Stream| IP["Lambda de compras"]
+  IC --> Search["EC2 · FastAPI y Elasticsearch"]
+  IH --> Search
+  IP --> S3[("S3 privado")]
 ```
 
-- **Sesión.** El [balanceador](infrastructure/load-balancer.yml) reparte las peticiones entre dos webs. Ambas usan las mismas API. Las Lambda consultan [la sesión en `t_token`](docs/sessions.md), así que el usuario puede cambiar de servidor sin volver a identificarse.
-- **Matrícula.** Reservar ocupa una plaza en `t_horario`. Al confirmar, una [transacción](services/purchases/handlers/main.js) sustituye la reserva por la inscripción en `t_compras`. El instructor puede verla antes de que el [consumidor](services/streams/handlers/purchase-stream.js) exporte la compra a S3.
-- **Búsqueda.** Los cambios de cursos y horarios actualizan un índice por institución. Las Lambda autorizadas consultan [FastAPI por la red privada](infrastructure/security.yml).
+- **Autenticación.** Las funciones protegidas validan la [sesión](docs/sessions.md) en `t_token`. La misma sesión funciona en ambas instancias web.
+- **Matrícula.** Una [transacción](services/purchases/handlers/main.js) registra la reserva en `t_compras` y actualiza la ocupación en `t_horario`. El consumidor de compras sincroniza el resultado con S3.
+- **Búsqueda.** Los cambios de cursos y horarios actualizan el índice de cada institución. La función `listarCursos` consulta Elasticsearch a través de [FastAPI en la red privada](infrastructure/security.yml).
 
-### API y tablas de DynamoDB
+### API, funciones y datos
 
-[Serverless](services/deploy.sh) crea una API REST por servicio. Cada fila enlaza la pila de CloudFormation con las tablas que crea. El [modelo de datos](docs/database.md) detalla sus claves e índices.
+Cada [servicio](services/deploy.sh) publica su propia API REST. La tabla enlaza el manifiesto de cada pila, su contrato OpenAPI y el código de sus funciones.
 
-| Pila en `dev` | Ruta de Nginx | Tablas | Contrato |
+| Pila de CloudFormation | Ruta web | Funciones Lambda | Tablas |
 |---|---|---|---|
-| [api-usuario-dev](services/users/serverless.yml) | `/api/usuario/` | `t_usuario`, `t_token` | [OpenAPI](services/users/openapi.json) |
-| [api-org-dev](services/organizations/serverless.yml) | `/api/org/` | `t_org` | [OpenAPI](services/organizations/openapi.json) |
-| [api-horario-dev](services/schedules/serverless.yml) | `/api/horario/` | `t_horario` | [OpenAPI](services/schedules/openapi.json) |
-| [api-curso-dev](services/courses/serverless.yml) | `/api/curso/` | `t_curso` | [OpenAPI](services/courses/openapi.json) |
-| [api-compras-dev](services/purchases/serverless.yml) | `/api/compra/` | `t_compras` | [OpenAPI](services/purchases/openapi.json) |
+| [api-usuario-dev](services/users/serverless.yml) | [`/api/usuario/`](services/users/openapi.json) | [7 · Python](services/users/handlers/main.py) | `t_usuario`, `t_token` |
+| [api-org-dev](services/organizations/serverless.yml) | [`/api/org/`](services/organizations/openapi.json) | [5 · Python](services/organizations/handlers/main.py) | `t_org` |
+| [api-curso-dev](services/courses/serverless.yml) | [`/api/curso/`](services/courses/openapi.json) | [6 · Node.js](services/courses/handlers/main.js) | `t_curso` |
+| [api-horario-dev](services/schedules/serverless.yml) | [`/api/horario/`](services/schedules/openapi.json) | [6 · Node.js](services/schedules/handlers/main.js) | `t_horario` |
+| [api-compras-dev](services/purchases/serverless.yml) | [`/api/compra/`](services/purchases/openapi.json) | [5 · Node.js](services/purchases/handlers/main.js) | `t_compras` |
 
-En AWS, busca las API en **API Gateway → APIs** y las tablas en **DynamoDB → Tablas**. Los nombres de las tablas llevan el prefijo del entorno, por ejemplo `dev-t_token`.
+<details>
+<summary>Funciones declaradas en Serverless por API y origen de eventos</summary>
+
+Las 29 funciones HTTP incluyen 24 operaciones de negocio y una función `doc` por API para publicar el contrato OpenAPI.
+
+| API | Funciones de negocio |
+|---|---|
+| `api-usuario` | `crear`, `login`, `logout`, `validar`, `listar`, `buscar` |
+| `api-org` | `crearorg`, `listarorg`, `buscarorg`, `modificarorg` |
+| `api-curso` | `crearCurso`, `listarCursos`, `obtenerCurso`, `actualizarCurso`, `eliminarCurso` |
+| `api-horario` | `crearHorario`, `listarHorario`, `obtenerHorario`, `actualizarHorario`, `eliminarHorario` |
+| `api-compras` | `comprarCurso`, `listarCompras`, `eliminarCompra`, `actualizarCompras` |
+
+[DynamoDB Streams](services/streams/serverless.yml) activa tres funciones adicionales. `procesarCursosStream` y `procesarHorariosStream` actualizan Elasticsearch. `procesarComprasStream` mantiene los objetos de S3.
+
+</details>
 
 ## Despliegue en AWS
 
