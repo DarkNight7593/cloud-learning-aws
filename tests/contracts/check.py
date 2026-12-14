@@ -30,8 +30,9 @@ def templates():
 
 # Sustituye las variables de Serverless por valores de prueba sin consultar AWS.
 def fixture(template):
-    values = dict(WEB_ENABLED="yes", TLS="yes", FRONTEND_INSTANCES="1",
-                  FRONTEND_INSTANCE_TYPE="t3.micro", SEARCH_INSTANCE_TYPE="c7i-flex.large",
+    lines = Path(".env.example").read_text(encoding="utf8").splitlines()
+    values = dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
+    values.update(WEB_ENABLED="yes", TLS="yes",
                   CERTIFICATE_ARN="arn:aws:acm:us-east-1:111122223333:certificate/ab123456-1234-1234-1234-ab1234567890")
     raw = json.dumps(template).replace("${aws:region}", "us-east-1").replace("${aws:accountId}", "111122223333")
     raw = raw.replace("${sls:stage}", "dev").replace("${self:service}", "service")
@@ -96,6 +97,18 @@ def check_instance_profile():
     assert instances["FrontB"]["Condition"] == "SecondWeb"
 
 
+# Verifica que las instancias de prueba usen una imagen compatible y créditos limitados.
+def check_compute(template):
+    image = template["Parameters"]["UbuntuImage"]["Default"]
+    assert "/arm64/" in image
+    resources = json.loads(fixture(template))["Resources"]
+    for name, size in (("Search", "t4g.small"), ("FrontA", "t4g.micro"), ("FrontB", "t4g.micro")):
+        instance = resources[name]["Properties"]
+        assert instance["ImageId"] == {"Ref": "UbuntuImage"}, name
+        assert instance["InstanceType"] == size, name
+        assert instance["CreditSpecification"]["CPUCredits"] == "standard", name
+
+
 # Valida los contratos, los recursos y las referencias entre servicios.
 def check():
     exports, imports, endpoints = set(), set(), set()
@@ -132,6 +145,8 @@ def lint_templates():
     check_instance_profile()
     errors = 0
     for name, template in templates():
+        if name == "infra":
+            check_compute(template)
         issues = cfnlint.lint(fixture(template), regions=["us-east-1"])
         for issue in issues:
             print(name, issue.rule.id, issue.message)

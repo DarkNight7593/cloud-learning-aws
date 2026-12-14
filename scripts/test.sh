@@ -6,6 +6,7 @@ for file in deploy.sh services/deploy.sh scripts/*.sh infrastructure/scripts/*.s
 bash tests/contracts/packages.sh
 # 2. Valida la configuración de Compose y los contratos de los servicios.
 docker compose config --quiet
+docker compose -f search/docker-compose.yml -f search/compose.ec2.yml config --quiet
 docker compose exec -T identity python -B - < tests/contracts/check.py
 # 3. Ejecuta las pruebas unitarias en el contenedor de Node.js.
 docker compose exec -T api node --test tests/unit/services.test.js

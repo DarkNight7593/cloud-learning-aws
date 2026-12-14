@@ -18,11 +18,13 @@ load_config() {
   # 2. Aplica los valores predeterminados a los campos sin configurar.
   export AWS_REGION=${AWS_REGION:-us-east-1} STAGE=${STAGE:-dev}
   export AWS_DEFAULT_REGION=$AWS_REGION AWS_PAGER="" WEB_ENABLED=no TLS=no
-  export FRONTEND_INSTANCE_TYPE=${FRONTEND_INSTANCE_TYPE:-t3.micro} SEARCH_INSTANCE_TYPE=${SEARCH_INSTANCE_TYPE:-c7i-flex.large}
+  export FRONTEND_INSTANCE_TYPE=${FRONTEND_INSTANCE_TYPE:-t4g.micro} SEARCH_INSTANCE_TYPE=${SEARCH_INSTANCE_TYPE:-t4g.small}
   export FRONTEND_INSTANCES=${FRONTEND_INSTANCES:-1}
   # 3. Valida el nombre del entorno y el número de instancias web.
   [[ $STAGE =~ ^[a-z][a-z0-9-]{0,11}$ && $STAGE != local ]] || fail "Revisa STAGE"
   [[ $FRONTEND_INSTANCES =~ ^[12]$ ]] || fail "FRONTEND_INSTANCES admite 1 o 2"
+  # La imagen de Ubuntu es ARM64 y los créditos estándar requieren instancias de ráfaga.
+  [[ $FRONTEND_INSTANCE_TYPE == t4g.* && $SEARCH_INSTANCE_TYPE == t4g.* ]] || fail "La plantilla requiere instancias T4g con Ubuntu ARM64. Revisa .env.example"
   # 4. Si hay certificado, exige el dominio y desactiva el modo HTTP de prueba.
   if [[ -n ${CERTIFICATE_ARN:-} ]]; then
     [[ -n ${PUBLIC_DOMAIN:-} ]] || fail "Configura PUBLIC_DOMAIN"

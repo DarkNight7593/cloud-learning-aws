@@ -8,6 +8,8 @@ Resources:
       ImageId:
         Ref: UbuntuImage
       InstanceType: ${env:SEARCH_INSTANCE_TYPE, ''}
+      CreditSpecification:
+        CPUCredits: standard
       SubnetId:
         Ref: PublicA
       SecurityGroupIds:
@@ -23,7 +25,7 @@ Resources:
       - DeviceName: /dev/sda1
         Ebs:
           Encrypted: true
-          VolumeSize: 32
+          VolumeSize: 16
           VolumeType: gp3
       # 1. Instala Git y Docker y descarga el commit seleccionado.
       # 2. Ejecuta search-init.sh para preparar FastAPI y Elasticsearch.
@@ -52,6 +54,8 @@ Resources:
       ImageId:
         Ref: UbuntuImage
       InstanceType: ${env:FRONTEND_INSTANCE_TYPE, ''}
+      CreditSpecification:
+        CPUCredits: standard
       SubnetId:
         Ref: PublicA
       SecurityGroupIds:
@@ -67,7 +71,7 @@ Resources:
       - DeviceName: /dev/sda1
         Ebs:
           Encrypted: true
-          VolumeSize: 14
+          VolumeSize: 12
           VolumeType: gp3
       # 1. Instala Git y Docker y descarga el mismo commit que la otra EC2.
       # 2. Guarda las cinco URL en /etc/campus.env y arranca la web con frontend-init.sh.
@@ -104,6 +108,8 @@ Resources:
       ImageId:
         Ref: UbuntuImage
       InstanceType: ${env:FRONTEND_INSTANCE_TYPE, ''}
+      CreditSpecification:
+        CPUCredits: standard
       SubnetId:
         Ref: PublicB
       SecurityGroupIds:
@@ -119,7 +125,7 @@ Resources:
       - DeviceName: /dev/sda1
         Ebs:
           Encrypted: true
-          VolumeSize: 14
+          VolumeSize: 12
           VolumeType: gp3
       # 1. Instala Git y Docker y descarga el mismo commit que la otra EC2.
       # 2. Guarda las cinco URL en /etc/campus.env y arranca la web con frontend-init.sh.

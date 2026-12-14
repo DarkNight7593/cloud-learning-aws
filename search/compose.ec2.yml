@@ -1,0 +1,7 @@
+services:
+  elasticsearch:
+    restart: unless-stopped
+  search:
+    restart: unless-stopped
+    # El grupo de seguridad solo admite tráfico de las Lambda por este puerto.
+    ports: ["8080:8080"]

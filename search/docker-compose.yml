@@ -1,7 +1,13 @@
 services:
-  # En la demo cada organización tiene un índice en el mismo nodo.
+  # Cada organización tiene su propio índice dentro del nodo compartido.
   elasticsearch:
     image: elasticsearch:8.19.10
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      start_period: 180s
+      interval: 10s
+      timeout: 5s
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
@@ -12,8 +18,10 @@ services:
       - indices:/usr/share/elasticsearch/data
   search:
     build: .
+    mem_limit: 256m
     environment:
       ELASTIC_URL: http://elasticsearch:9200
-    depends_on: [elasticsearch]
+    depends_on:
+      elasticsearch: {condition: service_healthy}
 volumes:
   indices:
