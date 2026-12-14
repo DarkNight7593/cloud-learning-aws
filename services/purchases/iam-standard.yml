@@ -21,3 +21,8 @@ role:
     - dynamodb:DeleteItem
     Resource:
     - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_compras
+  - Effect: Allow
+    Action:
+    - dynamodb:UpdateItem
+    Resource:
+    - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-t_horario

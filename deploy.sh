@@ -36,10 +36,8 @@ case "$cmd" in
     check_tools
     prepare_release
     # En una actualización mantenemos la web mientras cambian las API.
-    if aws cloudformation describe-stacks --stack-name "campus-infra-$STAGE" > /dev/null 2>.build/check-stack.log; then
+    if verify_stack campus-infra; then
       if [[ $(output campus-infra Host) != None ]]; then load_apis; fi
-    elif ! grep -q 'does not exist' .build/check-stack.log; then
-      cat .build/check-stack.log >&2; exit 1
     fi
     infrastructure deploy
     load_network

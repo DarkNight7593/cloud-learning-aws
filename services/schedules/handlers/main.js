@@ -32,7 +32,12 @@ async function save(user, data, creating) {
     .map(p => updatePurchase(p,fields))
   await transact([{ ConditionCheck: { TableName: table('curso'), Key: { tenant_id: user.tenant, curso_id: item.curso_id },
     ConditionExpression: 'attribute_exists(curso_id)' } },
-    put('horario',row,creating ? 'attribute_not_exists(horario_id)' : 'attribute_exists(horario_id)'), ...updates])
+    creating ? put('horario',row,'attribute_not_exists(horario_id)') : {
+      Update: { TableName: table('horario'), Key: key(user,data),
+        UpdateExpression: 'SET dias=:d, inicio_hora=:i, fin_hora=:f',
+        ExpressionAttributeValues: { ':d': dias, ':i': inicio_hora, ':f': fin_hora },
+        ConditionExpression: 'attribute_exists(horario_id)' }
+    }, ...updates])
   return row
 }
 

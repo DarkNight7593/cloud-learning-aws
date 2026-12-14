@@ -1,5 +1,6 @@
 import json
 import os
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from shared.python.http_api import document, endpoint, pages, profile, require, table, tenant_id, text
@@ -15,8 +16,14 @@ def Lambda_CrearOrganizacion(data, headers, out):
     request = Request(os.environ["FASTAPI_URL"] + "/crear-tenant",
                       data=json.dumps({"tenant_id": tenant}).encode(),
                       headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=18) as response:
-        require(response.status == 200, 503, "Buscador en preparación. Reintenta en un minuto.")
+    try:
+        with urlopen(request, timeout=18) as response:
+            require(response.status == 200, 503, "Buscador en preparación. Reintenta en un minuto.")
+    except HTTPError as error:
+        require(error.code != 409, 422, "Capacidad de búsqueda agotada.")
+        require(False, 503, "Error del buscador.")
+    except (URLError, TimeoutError):
+        require(False, 503, "Buscador en preparación.")
     table("org").put_item(Item={"tenant_id": tenant, "nombre": name},
                           ConditionExpression="attribute_not_exists(tenant_id)")
     return {"id": tenant, "nombre": name}

@@ -2,6 +2,8 @@ service: api-usuario
 frameworkVersion: '4'
 provider:
   name: aws
+  stackTags:
+    Project: cloud-learning-aws
   runtime: python3.12
   region: ${env:AWS_REGION}
   stage: ${env:STAGE}

@@ -53,3 +53,14 @@ prepare_release() {
     fail "Configura HTTPS o habilita ALLOW_HTTP_DEMO=true solo para datos ficticios."
   fi
 }
+
+# Ignora solamente las pilas ausentes, nunca un error de permisos.
+verify_stack() {
+  local owner
+  if ! owner=$(aws cloudformation describe-stacks --stack-name "$1-$STAGE" \
+    --query "Stacks[0].Tags[?Key=='Project'].Value | [0]" --output text 2>&1); then
+    if [[ $owner == *"does not exist"* ]]; then return 1; fi
+    fail "$owner"
+  fi
+  [[ $owner == cloud-learning-aws ]] || fail "La pila $1-$STAGE no pertenece al proyecto."
+}

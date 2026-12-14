@@ -46,6 +46,8 @@ def provision(tenant, name):
             result = boto3.client("lambda").invoke(
                 FunctionName=f"api-org-{os.environ['STAGE']}-crearorg", Payload=json.dumps(event).encode())
             response = json.load(result["Payload"])
+            if response.get("statusCode") == 422:
+                raise RuntimeError("Capacidad agotada. Revisa MAX_TENANTS en el servidor de búsqueda.")
             if response.get("statusCode") == 200 or (existing and response.get("statusCode") == 409):
                 return
         time.sleep(3)

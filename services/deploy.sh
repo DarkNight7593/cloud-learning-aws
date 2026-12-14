@@ -6,6 +6,8 @@ service() (
     users|organizations|courses|schedules|purchases|streams) ;;
     *) fail "Servicio desconocido: $name" ;;
   esac
+  stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
+  verify_stack "$stack" || true
   mkdir -p "$ROOT/.build"
   dest=$(mktemp -d "$ROOT/.build/$name.XXXXXX")
   cp services/"$name"/*.yml "$dest/"
@@ -14,7 +16,9 @@ service() (
     mkdir "$dest/shared"
     cp -R services/shared/python "$dest/shared/"
   else
-    mkdir -p "$dest/$name" "$dest/shared"
+    stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
+  verify_stack "$stack" || true
+  mkdir -p "$dest/$name" "$dest/shared"
     cp -R services/shared/node "$dest/shared/"
     cp -R services/"$name"/handlers "$dest/$name/"
     if [[ $name != streams ]]; then cp services/"$name"/openapi.json "$dest/$name/"; fi

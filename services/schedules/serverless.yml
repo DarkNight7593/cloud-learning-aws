@@ -2,6 +2,8 @@ service: api-horario
 frameworkVersion: '4'
 provider:
   name: aws
+  stackTags:
+    Project: cloud-learning-aws
   runtime: nodejs22.x
   region: ${env:AWS_REGION}
   stage: ${env:STAGE}

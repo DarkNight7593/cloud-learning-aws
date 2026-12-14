@@ -2,6 +2,8 @@ service: campus-infra
 frameworkVersion: '4'
 provider:
   name: aws
+  stackTags:
+    Project: cloud-learning-aws
   region: ${env:AWS_REGION, 'us-east-1'}
   stage: ${env:STAGE, 'dev'}
 resources:
