@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 
+# El plan y el despliegue recorren las API en el mismo orden.
+api_services=(users organizations schedules courses purchases)
+
+# Lee el nombre que Serverless usa como prefijo de la pila.
+service_name() {
+  local name
+  name=$(awk '/^service:/ { print $2; exit }' "$1/serverless.yml")
+  [[ -n $name ]] || fail "Falta el nombre de servicio en $1/serverless.yml"
+  echo "$name"
+}
+
 # Copia el código y la configuración del servicio sin alterar sus rutas de importación.
 package_service() {
   local name=$1 destination=$2
@@ -35,7 +46,7 @@ service() (
 
   # 2. Antes de desplegar, comprueba que la pila sea propia o aún no exista.
   if [[ $action == deploy ]]; then
-    stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
+    stack=$(service_name "services/$name")
     verify_stack "$stack" || true
   fi
 
@@ -61,7 +72,7 @@ deploy_api() {
     service "$1" deploy
     return
   fi
-  for name in users organizations schedules courses purchases; do
+  for name in "${api_services[@]}"; do
     service "$name" deploy
   done
 }

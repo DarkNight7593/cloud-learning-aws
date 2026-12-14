@@ -10,17 +10,31 @@ source services/deploy.sh
 source scripts/status.sh
 source scripts/destroy.sh
 
+# Simula el primer despliegue con los nombres de los manifiestos locales.
+show_plan() {
+  local name infra stack step=1
+  infra=$(service_name infrastructure)
+  echo "Simulación local · $AWS_MODE · $AWS_REGION · $STAGE"
+  echo "1. $infra-$STAGE · VPC, 2 zonas y EC2 de búsqueda ($SEARCH_INSTANCE_TYPE)"
+  for name in "${api_services[@]}"; do
+    step=$((step + 1))
+    stack=$(service_name "services/$name")
+    echo "$step. $stack-$STAGE · API REST, Lambda y DynamoDB"
+  done
+  stack=$(service_name services/streams)
+  echo "$((step + 1)). $stack-$STAGE · 3 consumidores y bucket de compras"
+  echo "$((step + 2)). $infra-$STAGE · actualizar la misma pila con ALB y $FRONTEND_INSTANCES EC2 web ($FRONTEND_INSTANCE_TYPE)"
+  echo "$((step + 1)) pilas · $((step + 2)) operaciones · 5 API REST · 32 Lambda · 6 tablas"
+  echo "No se consultó AWS ni se crearon recursos."
+}
+
 # 2. Lee el entorno y selecciona el comando solicitado.
 load_config
 cmd=${1:-help}
 
 # 3. Ejecuta plan y test en local. Para operar en AWS comprueba la cuenta activa.
 case "$cmd" in
-  plan)
-    echo "$AWS_MODE · $AWS_REGION · $STAGE"
-    echo "VPC, 2 AZ, ALB, $FRONTEND_INSTANCES web ($FRONTEND_INSTANCE_TYPE), búsqueda ($SEARCH_INSTANCE_TYPE)"
-    echo "5 API REST, 32 Lambda, 6 tablas, 3 Streams, S3. No se consultó AWS."
-    exit 0 ;;
+  plan) show_plan; exit 0 ;;
   test) exec bash scripts/test.sh ;;
   check|all|api|streams|infra|status|seed|admin|reindex|destroy) check_account ;;
   *)

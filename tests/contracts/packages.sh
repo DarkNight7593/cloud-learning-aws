@@ -4,7 +4,16 @@ set -euo pipefail
 ROOT=$PWD
 source scripts/check.sh
 source services/deploy.sh
-for name in organizations users courses schedules purchases streams; do
+
+# El último paso debe actualizar la primera pila sin crear una octava.
+plan=$(bash deploy.sh plan)
+stacks=$(awk '/^[0-9]+[.]/ {print $2}' <<< "$plan")
+[[ $(wc -l <<< "$stacks") -eq 8 ]]
+[[ $(sort -u <<< "$stacks" | wc -l) -eq 7 ]]
+[[ $(head -1 <<< "$stacks") == "$(tail -1 <<< "$stacks")" ]]
+echo "OK · siete pilas y una actualización de infraestructura"
+
+for name in "${api_services[@]}" streams; do
   destination=$(service "$name" inspect)
   test -f "$destination/serverless.yml"
   test -f "$destination/iam-standard.yml"
