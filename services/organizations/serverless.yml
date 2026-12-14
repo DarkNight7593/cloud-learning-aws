@@ -71,5 +71,5 @@ resources:
         - AttributeName: tenant_id
           KeyType: HASH
         BillingMode: PAY_PER_REQUEST
-      DeletionPolicy: Retain
+      DeletionPolicy: Delete
       UpdateReplacePolicy: Retain

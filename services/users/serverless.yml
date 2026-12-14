@@ -78,7 +78,7 @@ resources:
         - AttributeName: dni
           KeyType: RANGE
         BillingMode: PAY_PER_REQUEST
-      DeletionPolicy: Retain
+      DeletionPolicy: Delete
       UpdateReplacePolicy: Retain
     # TTL limpia las sesiones vencidas. La API comprueba la expiración en cada lectura.
     TablaTokens:
@@ -99,5 +99,5 @@ resources:
         TimeToLiveSpecification:
           AttributeName: expires_at
           Enabled: true
-      DeletionPolicy: Retain
+      DeletionPolicy: Delete
       UpdateReplacePolicy: Retain

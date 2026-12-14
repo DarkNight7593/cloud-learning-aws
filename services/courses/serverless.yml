@@ -95,7 +95,7 @@ resources:
             KeyType: RANGE
           Projection:
             ProjectionType: ALL
-      DeletionPolicy: Retain
+      DeletionPolicy: Delete
       UpdateReplacePolicy: Retain
   Outputs:
     TablaCursosStreamArn:

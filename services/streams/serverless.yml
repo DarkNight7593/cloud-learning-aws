@@ -68,7 +68,7 @@ functions:
 resources:
   Resources:
     ComprasBucket:
-      DeletionPolicy: Retain
+      DeletionPolicy: Delete
       UpdateReplacePolicy: Retain
       Type: AWS::S3::Bucket
       Properties:

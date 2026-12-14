@@ -120,6 +120,9 @@ def check():
         assert load(path.parent / "iam.yml")["role"]["statements"], path
 
         resources = cfg["resources"]
+        for obj in resources["Resources"].values():
+            if obj["Type"] in ("AWS::DynamoDB::Table", "AWS::S3::Bucket"):
+                assert obj["DeletionPolicy"] == "Delete", path
         tables += sum(obj["Type"] == "AWS::DynamoDB::Table" for obj in resources["Resources"].values())
         for out in resources.get("Outputs", {}).values():
             exports.add(out["Export"]["Name"].replace("${self:service}", cfg["service"]))

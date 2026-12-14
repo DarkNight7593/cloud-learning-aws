@@ -54,3 +54,31 @@ for scenario in foreign denied; do
   fi
 done
 echo "OK · comprobación de pertenencia y permisos de las pilas"
+
+source scripts/destroy.sh
+account=111122223333
+confirmation_text="$account/$AWS_REGION/$STAGE"
+bucket_name="campus-compras-$account-$AWS_REGION-$STAGE"
+
+# Registra las operaciones de retirada sin usar credenciales ni acceder a AWS.
+aws() {
+  case "$1 $2" in
+    "cloudformation describe-stacks") echo cloud-learning-aws ;;
+    "cloudformation list-stack-resources") echo "$bucket_name" ;;
+    "s3api get-bucket-versioning") echo "$version_status" ;;
+    "s3 rm"|"cloudformation delete-stack") echo "$3 ${4:-}" ;;
+    "cloudformation wait") return 0 ;;
+    *) fail "Operación inesperada" ;;
+  esac
+}
+
+# Comprueba el alcance del borrado y el orden de retirada.
+version_status=None
+result=$(destroy <<< "$confirmation_text")
+[[ $result == *"s3://$bucket_name/ --recursive"* ]]
+[[ $(grep -c '^--stack-name ' <<< "$result") == 7 ]]
+[[ $result == *"--stack-name sync-elasticsearch-test"*"--stack-name campus-infra-test" ]]
+if (destroy <<< "cancelar") >/dev/null 2>&1; then fail "Confirmación inválida"; fi
+if (bucket_name=ajeno; destroy <<< "$confirmation_text") >/dev/null 2>&1; then fail "Bucket ajeno"; fi
+if (version_status=Enabled; destroy <<< "$confirmation_text") >/dev/null 2>&1; then fail "Bucket versionado"; fi
+echo "OK · retirada simulada y protección de los datos"
