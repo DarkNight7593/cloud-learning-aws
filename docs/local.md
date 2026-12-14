@@ -35,7 +35,7 @@ bash deploy.sh test
 docker compose down
 ```
 
-Las pruebas necesitan Bash, Node.js 22 o posterior y Docker Compose. Agregan registros ficticios. Con Playwright y Chrome instalados también puedes ejecutar `node tests/integration/browser.cjs` antes de detener los contenedores. La variable `CAPTURE=yes` regenera las capturas del README.
+Las pruebas necesitan Bash, Node.js 22 o posterior y Docker Compose. Agregan registros ficticios. Con Playwright y Chrome instalados también puedes ejecutar `node tests/integration/browser.cjs` antes de detener los contenedores. Para probar además la creación de un curso, un turno y la confirmación del carrito, usa `TEST_WRITES=yes` en el entorno desechable. La variable `CAPTURE=yes` regenera las capturas del README.
 
 ## Alcance
 
