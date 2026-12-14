@@ -103,11 +103,12 @@ def seed_purchase(course, slot, student, state):
     insert("compras", purchase, "curso_id")
 
 
-# Añade tres turnos por curso y distribuye las compras de ejemplo.
+# Distribuye las reservas e inscripciones entre los turnos del catálogo.
 def seed_schedules(course, number, students):
     tenant = course["tenant_id"]
     course_id = course["curso_id"]
-    for slot_id, days, start, end in SCHEDULES:
+    slots = SCHEDULES if LOCAL else [SCHEDULES[number]]
+    for slot_id, days, start, end in slots:
         slot = {
             "tenant_id": tenant,
             "tenant_id_curso_id": f"{tenant}#{course_id}",
@@ -118,8 +119,9 @@ def seed_schedules(course, number, students):
             "fin_hora": end,
             "ocupados": 0,
         }
-        # Un curso de cada tres tiene una compra de ejemplo en el turno de tarde.
-        if number % 3 == 1 and slot_id == "h2":
+        # En AWS quedan dos cursos con compra y uno libre.
+        with_purchase = (number % 3 == 1 and slot_id == "h2") if LOCAL else number < 2
+        if with_purchase:
             student = students[(number // 3) % len(students)]
             state = "reservado" if number % 2 else "inscrito"
             slot["ocupados"] = 1
@@ -135,15 +137,17 @@ def seed(tenant):
         account(tenant, "admin", "90000001", "Valeria Ríos", password)
     teachers = [
         account(tenant, "instructor", str(dni), name, password)
-        for dni, name in enumerate(INSTRUCTORS, start=20000001)
+        for dni, name in enumerate(INSTRUCTORS if LOCAL else INSTRUCTORS[:1], start=20000001)
     ]
     students = [
         account(tenant, "alumno", str(dni), name, password)
-        for dni, name in enumerate(STUDENTS, start=10000001)
+        for dni, name in enumerate(STUDENTS if LOCAL else STUDENTS[:1], start=10000001)
     ]
 
     path = Path(__file__).parent / "data" / f"{tenant}.json"
     courses = json.loads(path.read_text(encoding="utf8"), parse_float=Decimal)
+    if not LOCAL:
+        courses = courses[:3]
     for number, course in enumerate(courses):
         teacher = teachers[number % len(teachers)]
         course.update(
@@ -155,7 +159,7 @@ def seed(tenant):
         )
         insert("curso", course, "curso_id")
         seed_schedules(course, number, students)
-    print(tenant, "· catálogo procesado", flush=True)
+    print(tenant, "· cursos procesados:", len(courses), flush=True)
 
 
 # Solicita los datos por terminal y registra un administrador sin reemplazar otro.
@@ -189,5 +193,6 @@ if __name__ == "__main__":
     if args.action == "admin":
         admin(args.tenant or "")
     else:
-        for key in [args.tenant] if args.tenant else CATALOGS:
-            seed(key)
+        if args.tenant and args.tenant not in CATALOGS:
+            parser.error("Elige udemy, cursarplus o edutec.")
+        seed(args.tenant or "udemy")
