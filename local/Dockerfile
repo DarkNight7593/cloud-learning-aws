@@ -22,5 +22,6 @@ COPY services .
 WORKDIR /app
 RUN ln -s /app/services/node_modules node_modules
 COPY local/*.mjs local/
+COPY tests/unit tests/unit
 USER node
 CMD ["node","local/gateway.mjs"]

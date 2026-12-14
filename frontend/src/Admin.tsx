@@ -62,7 +62,7 @@ export default function Admin() {
           ? people.filter(p => match(p.full_name+' '+roles[p.rol])).map(p => <section className="linea" key={p.rol+p.dni}><div><h2>{p.full_name}</h2></div>{roles[p.rol]}</section>)
           : courses.filter(c => match(c.nombre+' '+c.instructor_nombre)).map(c => <section className="linea" key={c.curso_id}>
               <div><h2>{titulo(c)}</h2><small>{c.instructor_nombre}</small></div>
-              {c.matriculas.length} inscritos · {c.horarios.length} turnos
+              {c.matriculas.length} {c.matriculas.length === 1 ? 'inscrito' : 'inscritos'} · {c.horarios.length} turnos
               <button onClick={() => show(c)}>Ver inscripciones →</button>
             </section>)}</section>
       </>}

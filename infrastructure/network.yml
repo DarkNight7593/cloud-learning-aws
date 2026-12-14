@@ -111,8 +111,7 @@ Resources:
     Properties:
       VpcId:
         Ref: Vpc
-      ServiceName:
-        Fn::Sub: com.amazonaws.${aws:region}.dynamodb
+      ServiceName: com.amazonaws.${aws:region}.dynamodb
       RouteTableIds:
       - Ref: PrivateRoutes
   S3Endpoint:
@@ -120,8 +119,7 @@ Resources:
     Properties:
       VpcId:
         Ref: Vpc
-      ServiceName:
-        Fn::Sub: com.amazonaws.${aws:region}.s3
+      ServiceName: com.amazonaws.${aws:region}.s3
       RouteTableIds:
       - Ref: PrivateRoutes
 Outputs:

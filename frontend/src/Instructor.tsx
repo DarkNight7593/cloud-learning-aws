@@ -36,6 +36,7 @@ export default function Instructor() {
     } catch(e) { setError((e as Error).message) }
   }
 
+  const inscripciones = courses.reduce((n,c) => n+c.matriculas.length,0)
   const visible = courses.filter(c => c.nombre.toLowerCase().includes(filter.toLowerCase()))
   return <>
     <nav aria-label="Docencia">{['Cursos','Horarios','Estudiantes'].map((name,i) => {
@@ -45,7 +46,7 @@ export default function Instructor() {
     <main className="gestion">
       <section className="cabecera">
         <div><span className="rotulo">DOCENCIA</span><h1>{view === 'Cursos' ? 'Cursos a mi cargo' : view}</h1>
-          <p>{courses.length} cursos · {courses.reduce((n,c) => n+c.horarios.length,0)} horarios · {courses.reduce((n,c) => n+c.matriculas.length,0)} inscripciones</p></div>
+          <p>{courses.length} cursos · {courses.reduce((n,c) => n+c.horarios.length,0)} horarios · {inscripciones} {inscripciones === 1 ? 'inscripción' : 'inscripciones'}</p></div>
         <button className="primario" onClick={() => edit({})}><Plus size={18}/>Crear curso</button>
       </section>
       <input className="filtrar" placeholder="Buscar entre mis cursos" aria-label="Buscar entre mis cursos" value={filter} onChange={e => search(e.target.value)}/>
@@ -55,7 +56,7 @@ export default function Instructor() {
       <section className="registro">{visible.map(c => <section className="linea" key={c.curso_id}>
         <div><h2>{titulo(c)}</h2><small>{c.inicio} — {c.fin}</small></div>
         {view === 'Cursos' && <>
-          <div>{c.horarios.length} horarios · {c.matriculas.length} inscritos</div>
+          <div>{c.horarios.length} horarios · {c.matriculas.length} {c.matriculas.length === 1 ? 'inscrito' : 'inscritos'}</div>
           <button onClick={() => edit({curso:c})}>Editar curso</button>
           {!c.horarios.length && <button onClick={() => remove(c)}>Eliminar</button>}
         </>}

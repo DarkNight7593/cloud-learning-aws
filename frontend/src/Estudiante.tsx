@@ -1,14 +1,14 @@
 import { enAWS } from './modelo'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpDown, BookOpen, ShoppingBag, CheckCircle2, ChevronDown, Clock3, Compass, LayoutGrid, Search, SearchX, UserRound, X } from 'lucide-react'
-import { categoria, precio, solicitar, titulo, type Catalogo, type Rol } from './modelo'
+import { categoria, precio, solicitar, titulo, type Catalogo, type Curso, type Rol } from './modelo'
 import Panel from './Panel'
 import Detalle from './Detalle'
 import Campus from './Campus'
 import Portada from './Portada'
 import '@fontsource-variable/dm-sans'
 
-type Institucion = keyof typeof nombres
+type Institucion = string
 type Contexto = { org: Institucion; rol: Rol }
 const opciones = ['Relevancia', 'Menor precio', 'Mayor precio', 'Nombre A–Z']
 

@@ -176,3 +176,13 @@ legend { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-
 .limites input { padding: 7px; background: white; border: 1px solid var(--borde); border-radius: 7px }
 @media(max-width:1160px) { .pagina nav { position: static; height: 48px; gap: 14px } }
 @media(max-width:390px) { .pagina nav button svg { display:none } }
+
+@media (max-width: 540px) {
+  .pagina:has(.gestion) .cuenta { position: static; display:none }
+  .pagina:has(.gestion) nav { justify-content:space-between; gap:4px }
+  .pagina:has(.gestion) nav button { font-size:12px }
+}
+@media (max-width: 370px) {
+  .pagina nav { gap:6px }
+  .pagina nav button { font-size:12px }
+}
