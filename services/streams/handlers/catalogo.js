@@ -5,6 +5,7 @@ function documentoCurso(curso, horarios = []) {
     instructor_nombre: curso.instructor_nombre, instructor_dni: curso.instructor_dni, informacion: curso.informacion }
 }
 
+// El índice usa minutos desde medianoche para comparar turnos.
 function minutos(hora) {
   const [h, m] = hora.split(':').map(Number)
   return h * 60 + m

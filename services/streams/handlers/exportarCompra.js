@@ -1,3 +1,4 @@
+// Mantiene el formato de exportación independiente de las claves de DynamoDB.
 function exportarCompra(item) {
   const {
     curso_id,

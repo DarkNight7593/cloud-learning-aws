@@ -41,12 +41,17 @@ def tenant_id(data):
     return tenant
 
 
+def session_key(tenant, token):
+    # La cookie contiene el token original. DynamoDB solo conserva su huella.
+    return {"tenant_id": tenant, "token": hashlib.sha256(token.encode()).hexdigest()}
+
+
 def session(headers):
     cookie = SimpleCookie(headers.get("cookie", "")).get("campus")
     tenant, _, token = (cookie.value if cookie else "").partition(".")
     if not TENANT.fullmatch(tenant) or not re.fullmatch("[a-f0-9]{64}", token):
         return None
-    key = {"tenant_id": tenant, "token": hashlib.sha256(token.encode()).hexdigest()}
+    key = session_key(tenant, token)
     item = table("token").get_item(Key=key, ConsistentRead=True).get("Item")
     if item and item["expires_at"] > time.time():
         return item
@@ -68,6 +73,13 @@ def pages(query, **kwargs):
         kwargs["ExclusiveStartKey"] = data["LastEvaluatedKey"]
 
 
+def request_data(event, headers):
+    if event.get("httpMethod") == "GET":
+        return event.get("queryStringParameters") or {}
+    require(headers.get("x-campus") == "web", 403, "Solicitud no autorizada.")
+    return json.loads(event.get("body") or "{}")
+
+
 def endpoint(action):
     @wraps(action)
     def handler(event, context):
@@ -75,11 +87,7 @@ def endpoint(action):
         out = {"Content-Type": "application/json", "Cache-Control": "no-store"}
         try:
             headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
-            if event.get("httpMethod") == "GET":
-                data = event.get("queryStringParameters") or {}
-            else:
-                require(headers.get("x-campus") == "web", 403, "Solicitud no autorizada.")
-                data = json.loads(event.get("body") or "{}")
+            data = request_data(event, headers)
             require(isinstance(data, dict))
             payload = action(data, headers, out)
         except Problem as error:
@@ -95,4 +103,5 @@ def endpoint(action):
 
 
 def document(module):
-    return endpoint(lambda *_: json.loads((Path(module).resolve().parents[1] / "openapi.json").read_text()))
+    spec = Path(module).resolve().parents[1] / "openapi.json"
+    return endpoint(lambda *_: json.loads(spec.read_text(encoding="utf-8")))

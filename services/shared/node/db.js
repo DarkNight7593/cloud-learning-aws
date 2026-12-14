@@ -19,6 +19,7 @@ async function get(name, Key) {
   return (await db.get({ TableName: table(name), Key, ConsistentRead: true })).Item
 }
 
+// Un índice secundario global solo admite lecturas con consistencia eventual.
 async function query(name, field, key, index) {
   const rows = []
   let cursor

@@ -28,6 +28,7 @@ function batch(processRecord) {
       try {
         await processRecord(record,context)
       } catch (error) {
+        // Lambda retoma el lote a partir de la primera secuencia fallida.
         const itemIdentifier = record.dynamodb.SequenceNumber
         console.error('Error procesando evento', itemIdentifier, error.name)
         return { batchItemFailures: [{ itemIdentifier }] }

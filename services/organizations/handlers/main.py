@@ -3,16 +3,12 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from shared.python.http_api import document, endpoint, pages, profile, require, table, tenant_id, text
+from shared.python.http_api import Problem, document, endpoint, pages, profile, require, table, tenant_id, text
 
 Lambda_Doc = document(__file__)
 
 
-@endpoint
-def Lambda_CrearOrganizacion(data, headers, out):
-    # API Gateway exige una firma IAM para esta ruta.
-    tenant = tenant_id(data)
-    name = text(data.get("nombre"))
+def prepare_index(tenant):
     request = Request(os.environ["FASTAPI_URL"] + "/crear-tenant",
                       data=json.dumps({"tenant_id": tenant}).encode(),
                       headers={"Content-Type": "application/json"})
@@ -20,10 +16,20 @@ def Lambda_CrearOrganizacion(data, headers, out):
         with urlopen(request, timeout=18) as response:
             require(response.status == 200, 503, "Buscador en preparación. Reintenta en un minuto.")
     except HTTPError as error:
-        require(error.code != 409, 422, "Capacidad de búsqueda agotada.")
-        require(False, 503, "Error del buscador.")
-    except (URLError, TimeoutError):
-        require(False, 503, "Buscador en preparación.")
+        if error.code == 409:
+            raise Problem(422, "Capacidad de búsqueda agotada.") from error
+        raise Problem(503, "Error del buscador.") from error
+    except (URLError, TimeoutError) as error:
+        raise Problem(503, "Buscador en preparación.") from error
+
+
+@endpoint
+def Lambda_CrearOrganizacion(data, headers, out):
+    # API Gateway exige una firma IAM para esta ruta.
+    tenant = tenant_id(data)
+    name = text(data.get("nombre"))
+    # También permite reconstruir el índice de una institución existente.
+    prepare_index(tenant)
     existing = table("org").get_item(Key={"tenant_id": tenant}, ConsistentRead=True).get("Item")
     if existing:
         return {"id": tenant, "nombre": existing["nombre"]}

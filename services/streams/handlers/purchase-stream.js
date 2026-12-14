@@ -5,6 +5,7 @@ const { imagen } = require('./eventos')
 async function guardar(s3, Bucket, item, eliminar) {
   const { tenant_id_dni_estado: clave, curso_id } = item
   if (!clave || !curso_id) throw new Error('Compra sin clave')
+  // Una clave estable permite repetir el evento sin duplicar objetos.
   const Key = clave.split('#')[0] + '/' + clave + '#' + curso_id + '.json'
   const command = eliminar
     ? new DeleteObjectCommand({ Bucket, Key })

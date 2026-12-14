@@ -4,6 +4,7 @@ function crearCompra(alumno, curso, horario, estado) {
   if (horario.tenant_id_curso_id !== clave) {
     throw new Error('El horario no pertenece al curso')
   }
+  // Conservamos el precio y los datos del turno al registrar la compra.
   return {
     tenant_id_dni_estado: [tenant_id, alumno.dni, estado].join('#'),
     curso_id,

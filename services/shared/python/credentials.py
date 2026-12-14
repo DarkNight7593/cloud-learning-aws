@@ -23,4 +23,5 @@ def verificar(password, valor):
 
 
 def publico(usuario):
+    # Esta lista limita los datos que salen de la tabla de usuarios.
     return {campo: usuario[campo] for campo in ("dni", "full_name", "rol")}
