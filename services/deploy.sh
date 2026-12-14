@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 
-# El paquete conserva las rutas que usa cada runtime para importar código compartido.
+# Copia el código y la configuración del servicio sin alterar sus rutas de importación.
 package_service() {
   local name=$1 destination=$2
   local source_dir="services/$name"
+  # 1. Prepara la carpeta compartida y copia los manifiestos de Serverless e IAM.
   mkdir -p "$destination/shared"
   cp "$source_dir"/*.yml "$destination/"
 
+  # 2. Coloca los controladores y las dependencias donde los espera Python o Node.js.
   case "$name" in
     users|organizations)
       cp -R services/shared/python "$destination/shared/"
@@ -15,37 +17,44 @@ package_service() {
       mkdir "$destination/$name"
       cp -R services/shared/node "$destination/shared/"
       cp -R "$source_dir/handlers" "$destination/$name/"
+      # Los consumidores de eventos no publican una API HTTP.
       if [[ $name != streams ]]; then
         cp "$source_dir/openapi.json" "$destination/$name/"
       fi ;;
   esac
 }
 
+# Prepara un único servicio para inspeccionarlo en local o desplegarlo en AWS.
 service() (
   local name=$1 action=$2 stack destination
+  # 1. Acepta solo los servicios definidos en el proyecto.
   case "$name" in
     users|organizations|courses|schedules|purchases|streams) ;;
     *) fail "Servicio desconocido: $name" ;;
   esac
 
+  # 2. Antes de desplegar, comprueba que la pila sea propia o aún no exista.
   if [[ $action == deploy ]]; then
     stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
-    # Una pila ausente permite el primer despliegue. Una pila ajena detiene el proceso.
     verify_stack "$stack" || true
   fi
 
+  # 3. Prepara el paquete en una carpeta temporal independiente.
   mkdir -p "$ROOT/.build"
   destination=$(mktemp -d "$ROOT/.build/$name.XXXXXX")
   package_service "$name" "$destination"
+  # 4. Para las pruebas locales, devuelve la ruta del paquete y termina aquí.
   if [[ $action == inspect ]]; then
     printf '%s\n' "$destination"
     return
   fi
 
+  # 5. Ejecuta Serverless desde el paquete con el entorno y la región seleccionados.
   cd "$destination"
   serverless "$action" --stage "$STAGE" --region "$AWS_REGION"
 )
 
+# Publica una API concreta o recorre las cinco API en el orden indicado.
 deploy_api() {
   local name
   if [[ $1 != all ]]; then

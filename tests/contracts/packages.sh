@@ -29,6 +29,7 @@ done
 # Simula ambas herramientas para probar las decisiones del despliegue sin red.
 STAGE=test
 AWS_REGION=us-east-1
+# Simula la respuesta de CloudFormation para cada escenario de permisos.
 aws() {
   case "$scenario" in
     missing) echo "Stack does not exist" >&2; return 1 ;;
@@ -38,6 +39,7 @@ aws() {
   esac
 }
 
+# Registra la operación solicitada sin ejecutar Serverless ni crear recursos.
 serverless() {
   echo "Simulación de $1"
 }
