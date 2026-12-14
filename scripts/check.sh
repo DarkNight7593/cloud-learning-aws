@@ -19,7 +19,7 @@ load_config() {
   export AWS_REGION=${AWS_REGION:-us-east-1} STAGE=${STAGE:-dev}
   export AWS_DEFAULT_REGION=$AWS_REGION AWS_PAGER="" WEB_ENABLED=no TLS=no
   export FRONTEND_INSTANCE_TYPE=${FRONTEND_INSTANCE_TYPE:-t4g.micro} SEARCH_INSTANCE_TYPE=${SEARCH_INSTANCE_TYPE:-t4g.small}
-  export FRONTEND_INSTANCES=${FRONTEND_INSTANCES:-1}
+  export FRONTEND_INSTANCES=${FRONTEND_INSTANCES:-2}
   # 3. Valida el nombre del entorno y el número de instancias web.
   [[ $STAGE =~ ^[a-z][a-z0-9-]{0,11}$ && $STAGE != local ]] || fail "Revisa STAGE"
   [[ $FRONTEND_INSTANCES =~ ^[12]$ ]] || fail "FRONTEND_INSTANCES admite 1 o 2"

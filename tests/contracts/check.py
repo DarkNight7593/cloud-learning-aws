@@ -95,10 +95,15 @@ def check_instance_profile():
     for name in ("Search", "FrontA", "FrontB"):
         assert instances[name]["Properties"]["IamInstanceProfile"] == {"Ref": "MachineProfile"}, name
     assert instances["FrontB"]["Condition"] == "SecondWeb"
+    pool = load("infrastructure/load-balancer.yml")["Resources"]["Pool"]
+    targets = pool["Properties"]["Targets"]
+    assert targets[0]["Id"] == {"Ref": "FrontA"}
+    assert targets[1]["Fn::If"][:2] == ["SecondWeb", {"Id": {"Ref": "FrontB"}}]
 
 
 # Verifica que las instancias de prueba usen una imagen compatible y créditos limitados.
 def check_compute(template):
+    assert "FRONTEND_INSTANCES=2" in Path(".env.example").read_text().splitlines()
     image = template["Parameters"]["UbuntuImage"]["Default"]
     assert "/arm64/" in image
     resources = json.loads(fixture(template))["Resources"]
@@ -112,6 +117,7 @@ def check_compute(template):
 # Valida los contratos, los recursos y las referencias entre servicios.
 def check():
     exports, imports, endpoints = set(), set(), set()
+    apis = set()
     count = tables = consumers = 0
     for path in Path("services").glob("*/serverless.yml"):
         cfg = load(path)
@@ -128,16 +134,20 @@ def check():
             exports.add(out["Export"]["Name"].replace("${self:service}", cfg["service"]))
 
         routes, streams = check_routes(path.parent, cfg["functions"])
+        if routes:
+            assert "restApiId" not in cfg["provider"].get("apiGateway", {}), path
+            apis.add(cfg["service"])
         endpoints.update(routes)
         imports.update(streams)
         count += len(cfg["functions"])
         consumers += len(streams)
 
+    assert apis == {"api-usuario", "api-org", "api-horario", "api-curso", "api-compras"}, apis
     totals = count, tables, len(endpoints), consumers
     assert totals == (32, 6, 24, 3), totals
     assert exports == imports and len(exports) == 3, (exports, imports)
     check_permissions()
-    print("OK: 32 handlers, 6 tablas, 24 operaciones OpenAPI y 3 streams enlazados")
+    print("OK: 5 API REST, 32 handlers, 6 tablas, 24 operaciones OpenAPI y 3 streams enlazados")
 
 
 # Comprueba el esquema de CloudFormation en las plantillas con datos de prueba.
