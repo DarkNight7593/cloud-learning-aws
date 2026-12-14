@@ -14,6 +14,17 @@ La revisión de los servicios de la versión `30a9350` usó un clon local limpio
 | Persistencia | Tras detener y volver a crear los contenedores sin borrar volúmenes quedaron 92 cursos, 272 turnos y 32 compras, incluidos los dos recorridos de escritura. |
 | Variante AWS | Se compiló la imagen del frontend con destino AWS. `nginx -t` pasó con cinco direcciones de prueba y la red deshabilitada. |
 
+## Revisión del código hasta `bcb2521`
+
+Se repitió el arranque con el proyecto Compose `campus-readability-qa`, puerto 4187 y volúmenes independientes. Los siete contenedores quedaron listos.
+
+- `bash deploy.sh test` pasó con los seis paquetes y las cuatro pruebas unitarias. El recorrido de integración comprobó también el rechazo de fechas imposibles, la ocultación del DNI del instructor en el curso y los permisos de otro docente de la misma institución.
+- La prueba de despliegue sustituyó AWS CLI y Serverless por funciones locales. Permitió una pila propia o ausente y detuvo el proceso ante una pila ajena o un error de permisos.
+- `TEST_WRITES=yes node tests/integration/browser.cjs` pasó en Chrome. Al registrar un instructor, el diálogo y la lista de usuarios mostraron el alta sin recargar la página.
+- `python tests/contracts/check.py --lint` pasó sin errores de esquema. La imagen web para AWS superó `nginx -t` sin red y se comprobó que el paquete web no incluye la contraseña de la demo.
+- Se compararon en memoria las escrituras de la carga inicial con las de `d371500`, sustituyendo el hash por un valor fijo. Coincidieron los cursos, horarios y compras, así como las 36 cuentas locales y las 33 de la carga para AWS. Los administradores de AWS se crean por separado.
+- Tras actualizar la demo del puerto 4173 con `docker compose up -d --build --wait`, la portada y el listado de instituciones respondieron con HTTP 200. Se conservaron los recuentos previos de las cinco tablas de datos.
+
 ## Límites
 
 La comprobación de CloudFormation cubre los recursos declarados por el proyecto con sustituciones locales. Serverless Framework v4 debe generar y validar los recursos adicionales de API Gateway, permisos y funciones en la cuenta de destino. No se inició sesión en Serverless ni en AWS. Tampoco se ejecutó GitHub Actions en un repositorio remoto.
