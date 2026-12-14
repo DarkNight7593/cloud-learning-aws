@@ -47,6 +47,8 @@ Para desplegar en tu cuenta personal, copia [`.env.example`](.env.example) a `.e
 
 La configuración inicial usa una `t4g.micro` para la web y una `t4g.small` para búsqueda (4 vCPU en total). Con `FRONTEND_INSTANCES=2` se añade otra web y el total sube a 6 vCPU. Revisa [permisos, cuotas y consumo de créditos](docs/deployment.md#desplegar-en-una-cuenta-personal) antes de desplegar.
 
+Para una prueba breve, `./deploy.sh seed` carga tres cursos en Udemy y `./deploy.sh admin udemy` crea tu administrador. Al terminar, [`./deploy.sh destroy`](docs/deployment.md#7-diagnóstico-y-retirada) retira las pilas y **borra todos los datos del entorno**, incluidas las cuentas y las compras.
+
 ## Portales
 
 ![Catálogo de cursos y reservas del estudiante](docs/images/estudiante.png)

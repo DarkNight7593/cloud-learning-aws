@@ -121,7 +121,9 @@ python3 -m pip install -r ingestion/requirements.txt
 
 El operador escribe el DNI ficticio, el nombre y la contraseña en la terminal. El script invoca la función de alta de organización, espera al índice y registra al administrador en DynamoDB. Abre la web, elige la institución y accede con el perfil Administrador. Crea un instructor desde Usuarios. Los estudiantes pueden registrarse desde el acceso.
 
-**Opcional.** `./deploy.sh seed udemy` carga un catálogo de ejemplo. `./deploy.sh seed` prepara los tres. En AWS las cuentas generadas para poblar el catálogo tienen contraseñas aleatorias no publicadas. Usa las cuentas que hayas registrado para acceder. Las instituciones predeterminadas son `udemy`, `cursarplus` y `edutec`. Cada institución tiene su propio índice en el mismo nodo de Elasticsearch.
+**Catálogo de prueba.** Ejecuta `./deploy.sh seed` para cargar en Udemy un instructor, un alumno y tres cursos con un turno cada uno. Hay una matrícula, una reserva y un curso libre. En total se crean hasta 11 registros contando la institución. Las sesiones se crean al iniciar sesión. Para probar otra institución usa `./deploy.sh seed cursarplus` o `./deploy.sh seed edutec`.
+
+La carga respeta las claves existentes. Las cuentas ficticias tienen contraseñas aleatorias. Usa el administrador que registraste para gestionar usuarios o regístrate como estudiante.
 
 Comprueba el recorrido completo creando un curso y un horario, buscando el título, reservando y confirmando una matrícula. Verifica los registros de los consumidores en CloudWatch y el JSON en el bucket de compras.
 
@@ -161,6 +163,18 @@ El [script de recuperación](../scripts/reindex.py) prepara el índice de cada i
 - **Destino no saludable**. Consulta `/var/log/cloud-init-output.log`, el estado de Docker y los listeners. En la EC2 de búsqueda, revisa la memoria con `docker stats --no-stream` y los registros desde `/opt/campus` con `docker compose -f search/docker-compose.yml -f search/compose.ec2.yml logs --tail 50`.
 - **Índice sin datos**. Revisa primero la creación de la organización, la conectividad interna y los registros de los Streams.
 
-`./deploy.sh destroy` pide la cuenta y el entorno antes de retirar las pilas etiquetadas por el proyecto. Se eliminan instancias y discos. Las tablas y el bucket de compras tienen política de retención. Pueden seguir generando gastos e impedir un nuevo despliegue con los mismos nombres. Haz una copia antes de migrar o eliminar datos y revisa también los artefactos de Serverless, registros y recursos que hayan quedado fuera de las pilas.
+**Borrado irreversible.** Detén las pruebas y espera a que se procesen las compras pendientes. Ejecuta `./deploy.sh destroy` y confirma con `cuenta/región/entorno`. Se eliminan las siete pilas, incluido el balanceador, las EC2, sus discos, las seis tablas y el bucket de compras. También se borran las cuentas y los datos creados manualmente. La política de eliminación se aplica igualmente al borrar las pilas desde la consola.
+
+El operador necesita permisos para consultar las pilas, comprobar el versionado del bucket, listar sus objetos y borrarlos. El script vacía únicamente el bucket de compras de la pila verificada. Si detecta versiones, se detiene para proteger el historial. Si la retirada falla, revisa los eventos de CloudFormation antes de repetirla. Comprueba si quedan registros, artefactos de Serverless u otros recursos facturables fuera de las pilas.
+
+**Nueva prueba desde cero.** Tras la retirada completa, con la misma configuración y los requisitos ya preparados, ejecuta lo siguiente en Git Bash.
+
+```bash
+./deploy.sh all
+./deploy.sh seed
+./deploy.sh admin udemy
+```
+
+El último paso es opcional si solo necesitas el registro de estudiantes. Si usas un dominio propio, actualiza su DNS con el nuevo balanceador. Las tablas y los buckets que quedaron sueltos de despliegues anteriores con política `Retain` requieren revisión manual si sus nombres ya existen.
 
 La configuración se valida localmente con pruebas de contratos, compilación y esquemas de CloudFormation. La confirmación del despliegue completo requiere una sesión de AWS y una prueba real en la cuenta de destino.
