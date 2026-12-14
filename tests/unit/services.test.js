@@ -6,27 +6,37 @@ const { batch } = require('../../services/streams/handlers/eventos')
 const { endpoint } = require('../../services/shared/node/api')
 
 test('impide reservar un horario que pertenece a otra organización', () => {
-  assert.throws(() => crearCompra({dni:'12345678'},{tenant_id:'sur',curso_id:'sql'},
-    {tenant_id_curso_id:'norte#sql'},'reservado'),/pertenece/)
+  const student = { dni: '12345678' }
+  const course = { tenant_id: 'sur', curso_id: 'sql' }
+  const foreignSlot = { tenant_id_curso_id: 'norte#sql' }
+  assert.throws(() => crearCompra(student, course, foreignSlot, 'reservado'), /pertenece/)
 })
+
 test('un evento repetido mantiene una sola copia del horario', () => {
-  const h = { horario_id:'h1',inicio_hora:'10:00',fin_hora:'11:00' }
-  const rows = aplicarHorario(aplicarHorario([],'INSERT',h),'INSERT',h)
-  assert.equal(rows.length,1)
-  assert.deepEqual(aplicarHorario(rows,'REMOVE',h),[])
+  const slot = { horario_id: 'h1', inicio_hora: '10:00', fin_hora: '11:00' }
+  const first = aplicarHorario([], 'INSERT', slot)
+  const repeated = aplicarHorario(first, 'INSERT', slot)
+  assert.equal(repeated.length, 1)
+  assert.deepEqual(aplicarHorario(repeated, 'REMOVE', slot), [])
 })
+
 test('un fallo parcial indica dónde reanudar el lote', async () => {
   const visited = []
-  const handler = batch(async r => {
-    visited.push(r.dynamodb.SequenceNumber)
+  const handler = batch(async record => {
+    visited.push(record.dynamodb.SequenceNumber)
     if (visited.length === 2) throw new Error('fallo simulado')
   })
-  const result = await handler({Records:['1','2','3'].map(SequenceNumber => ({dynamodb:{SequenceNumber}}))})
-  assert.deepEqual(visited,['1','2'])
-  assert.deepEqual(result.batchItemFailures,[{itemIdentifier:'2'}])
+  const Records = ['1', '2', '3'].map(SequenceNumber => ({ dynamodb: { SequenceNumber } }))
+  const result = await handler({ Records })
+
+  // Procesar el tercer evento antes del reintento alteraría el orden del lote.
+  assert.deepEqual(visited, ['1', '2'])
+  assert.deepEqual(result.batchItemFailures, [{ itemIdentifier: '2' }])
 })
+
 test('las escrituras requieren cabecera propia y una sesión', async () => {
   const fn = endpoint(() => assert.fail('no debe ejecutarse'))
-  assert.equal((await fn({httpMethod:'POST'})).statusCode,403)
-  assert.equal((await fn({httpMethod:'POST',headers:{'x-campus':'web'}})).statusCode,401)
+  const post = { httpMethod: 'POST' }
+  assert.equal((await fn(post)).statusCode, 403)
+  assert.equal((await fn({ ...post, headers: { 'x-campus': 'web' } })).statusCode, 401)
 })

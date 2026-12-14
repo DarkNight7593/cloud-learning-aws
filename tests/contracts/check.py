@@ -27,6 +27,7 @@ def templates():
 
 
 def fixture(template, mode):
+    # Sustituye las variables de Serverless sin resolverlas contra una cuenta real.
     values = dict(AWS_MODE=mode, WEB_ENABLED="yes", TLS="yes", FRONTEND_INSTANCES="2",
                   FRONTEND_INSTANCE_TYPE="t3.micro", SEARCH_INSTANCE_TYPE="t3.medium",
                   CERTIFICATE_ARN="arn:aws:acm:us-east-1:111122223333:certificate/ab123456-1234-1234-1234-ab1234567890")
@@ -35,64 +36,93 @@ def fixture(template, mode):
     return re.sub(r"\$\{env:(\w+)[^}]*\}", lambda m: values.get(m[1], "demo"), raw)
 
 
+def check_handler(root, handler):
+    module, name = handler.rsplit(".", 1)
+    if not module.startswith("handlers."):
+        js = Path("services") / (module + ".js")
+        assert "exports." + name + " =" in js.read_text(encoding="utf8"), handler
+        return
+
+    python = root / (module.replace(".", "/") + ".py")
+    tree = ast.parse(python.read_text(encoding="utf8"))
+    # Lambda_Doc se asigna directamente y los demás handlers se definen con def.
+    names = {getattr(node, "name", None) for node in tree.body}
+    names.update(node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store))
+    assert name in names, handler
+
+
+def check_routes(root, functions):
+    routes = set()
+    streams = []
+    for fn in functions.values():
+        check_handler(root, fn["handler"])
+        for event in fn["events"]:
+            if "stream" in event:
+                streams.append(event["stream"]["arn"]["Fn::ImportValue"])
+                continue
+            http = event["http"]
+            if not http["path"].startswith("/doc"):
+                routes.add((http["path"], http["method"]))
+    if routes:
+        spec = json.loads((root / "openapi.json").read_text(encoding="utf8"))
+        documented = {(path, method) for path, methods in spec["paths"].items() for method in methods}
+        assert routes == documented, (root.name, routes ^ documented)
+    return routes, streams
+
+
+def check_permissions():
+    # La matrícula actualiza el contador de plazas en la tabla de horarios.
+    purchase = load("services/purchases/iam-standard.yml")
+    for rule in purchase["role"]["statements"]:
+        if "dynamodb:UpdateItem" in rule["Action"]:
+            if any(resource.endswith("-t_horario") for resource in rule["Resource"]):
+                return
+    raise AssertionError("Falta el permiso UpdateItem sobre horarios")
+
+
 def check():
     exports, imports, endpoints = set(), set(), set()
     count = tables = consumers = 0
     for path in Path("services").glob("*/serverless.yml"):
         cfg = load(path)
-        root = path.parent
+        assert cfg["provider"]["stackTags"]["Project"] == "cloud-learning-aws", path
         for mode in ("academy", "standard"):
-            assert "role" in load(root / f"iam-{mode}.yml")
+            assert "role" in load(path.parent / f"iam-{mode}.yml")
+
         resources = cfg["resources"]
-        for obj in resources["Resources"].values():
-            tables += obj["Type"] == "AWS::DynamoDB::Table"
+        tables += sum(obj["Type"] == "AWS::DynamoDB::Table" for obj in resources["Resources"].values())
         for out in resources.get("Outputs", {}).values():
             exports.add(out["Export"]["Name"].replace("${self:service}", cfg["service"]))
-        documented = set()
-        for fn in cfg["functions"].values():
-            count += 1
-            file, name = fn["handler"].rsplit(".", 1)
-            if file.startswith("handlers."):
-                python = root / (file.replace(".", "/") + ".py")
-                tree = ast.parse(python.read_text(encoding="utf8"))
-                assert name in {getattr(n,"name",None) for n in tree.body} | {
-                    n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-            else:
-                js = Path("services") / (file + ".js")
-                assert "exports." + name + " =" in js.read_text(encoding="utf8"), file
-            for event in fn["events"]:
-                if "stream" in event:
-                    consumers += 1
-                    imports.add(event["stream"]["arn"]["Fn::ImportValue"])
-                else:
-                    http = event["http"]
-                    if not http["path"].startswith("/doc"):
-                        documented.add((http["path"],http["method"]))
-        if documented:
-            spec = json.loads((root / "openapi.json").read_text(encoding="utf8"))
-            assert documented == {(path,m) for path,obj in spec["paths"].items() for m in obj}
-            endpoints.update(documented)
-    assert (count, tables, len(endpoints), consumers) == (32,6,24,3)
-    assert exports == imports and len(exports) == 3
-    purchase = load("services/purchases/iam-standard.yml")
-    assert any("dynamodb:UpdateItem" in rule["Action"] and
-               any(resource.endswith("-t_horario") for resource in rule["Resource"])
-               for rule in purchase["role"]["statements"])
-    for config in Path("services").glob("*/serverless.yml"):
-        assert load(config)["provider"]["stackTags"]["Project"] == "cloud-learning-aws"
+
+        routes, streams = check_routes(path.parent, cfg["functions"])
+        endpoints.update(routes)
+        imports.update(streams)
+        count += len(cfg["functions"])
+        consumers += len(streams)
+
+    totals = count, tables, len(endpoints), consumers
+    assert totals == (32, 6, 24, 3), totals
+    assert exports == imports and len(exports) == 3, (exports, imports)
+    check_permissions()
     print("OK: 32 handlers, 6 tablas, 24 operaciones OpenAPI y 3 streams enlazados")
-    if "--lint" in sys.argv:
-        import cfnlint
-        errors = 0
-        for name, template in templates():
-            for mode in (["academy","standard"] if name == "infra" else ["standard"]):
-                issues = cfnlint.lint(fixture(template, mode), regions=["us-east-1"])
-                for issue in issues:
-                    print(name, mode, issue.rule.id, issue.message)
-                    errors += int(issue.rule.id.startswith("E"))
-        assert not errors, errors
-        print("CloudFormation · sin errores de esquema")
+
+
+def lint_templates():
+    import cfnlint
+
+    errors = 0
+    for name, template in templates():
+        modes = ["academy", "standard"] if name == "infra" else ["standard"]
+        for mode in modes:
+            issues = cfnlint.lint(fixture(template, mode), regions=["us-east-1"])
+            for issue in issues:
+                print(name, mode, issue.rule.id, issue.message)
+                errors += int(issue.rule.id.startswith("E"))
+    assert not errors, errors
+    print("CloudFormation · sin errores de esquema")
 
 
 if __name__ == "__main__":
     check()
+    if "--lint" in sys.argv:
+        lint_templates()

@@ -25,3 +25,30 @@ for name in organizations users courses schedules purchases streams; do
   esac
   echo "Listo para empaquetar · $name"
 done
+
+# Simula ambas herramientas para probar las decisiones del despliegue sin red.
+STAGE=test
+AWS_REGION=us-east-1
+aws() {
+  case "$scenario" in
+    missing) echo "Stack does not exist" >&2; return 1 ;;
+    denied) echo "AccessDenied" >&2; return 1 ;;
+    foreign) echo "otro-proyecto" ;;
+    owned) echo "cloud-learning-aws" ;;
+  esac
+}
+
+serverless() {
+  echo "Simulación de $1"
+}
+
+for scenario in missing owned; do
+  result=$(service courses deploy)
+  [[ $result == "Simulación de deploy" ]]
+done
+for scenario in foreign denied; do
+  if service courses deploy 2>/dev/null; then
+    fail "El despliegue debía detenerse ante $scenario"
+  fi
+done
+echo "OK · comprobación de pertenencia y permisos de las pilas"

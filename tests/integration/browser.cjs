@@ -1,6 +1,7 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const { randomInt, randomUUID } = require('node:crypto')
 
 async function run() {
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true })
@@ -8,12 +9,12 @@ async function run() {
     const issues = []
     const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, locale: 'es-PE' })
     page.setDefaultTimeout(20000)
-    page.on('pageerror',e=>console.error(e.message))
     page.on('pageerror', e => issues.push(e.message))
     page.on('response', r => {
       if (r.status() >= 400 && !r.url().endsWith('/usuario/validar')) issues.push(r.url()+' '+r.status())
     })
     const btn = name => page.getByRole('button',{ name, exact:true })
+    // También validamos el ancho cuando no se guardan capturas.
     const shot = async name => {
       await page.evaluate(() => document.fonts.ready)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,name)
@@ -92,8 +93,22 @@ async function run() {
     await shot('administrador')
     await btn('Usuarios').click()
     await btn('Gestionar usuarios').click()
-    await page.getByText('Registrar instructor',{exact:true}).first().waitFor()
-    await page.keyboard.press('Escape')
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('heading', { name: 'Registrar instructor' }).waitFor()
+    if (process.env.TEST_WRITES === 'yes') {
+      const dni = String(randomInt(30000000, 89999999))
+      const name = 'Docente ' + dni
+      await dialog.getByLabel('Nombre completo').fill(name)
+      await dialog.getByLabel('DNI').fill(dni)
+      await dialog.getByLabel('Contraseña').fill(randomUUID())
+      await btn('Registrar instructor').click()
+      await dialog.getByText(name, { exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('heading', { name, exact: true }).waitFor()
+      console.log('OK · el nuevo instructor aparece en el panel y en la lista de usuarios')
+    } else {
+      await page.keyboard.press('Escape')
+    }
     await btn('Cerrar sesión').click()
     await btn('Estudiante').waitFor()
     assert.deepEqual(issues,[])
