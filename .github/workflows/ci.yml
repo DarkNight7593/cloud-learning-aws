@@ -1,6 +1,7 @@
 name: Validación del campus
 on: [push, pull_request]
 
+# Las pruebas ejecutan la aplicación local y solo leen el repositorio.
 permissions:
   contents: read
 

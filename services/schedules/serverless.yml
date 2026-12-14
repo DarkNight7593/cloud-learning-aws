@@ -58,6 +58,7 @@ functions:
         method: get
 resources:
   Resources:
+    # Los cambios de turno reconstruyen el documento del curso en el buscador.
     TablaHorario:
       Type: AWS::DynamoDB::Table
       Properties:

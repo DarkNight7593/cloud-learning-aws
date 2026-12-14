@@ -23,6 +23,7 @@ functions:
     - http:
         path: /curso/crear
         method: post
+  # La consulta de texto usa FastAPI a través de la red privada.
   listarCursos:
     handler: courses/handlers/main.Lambda_ListarCursos
     events:

@@ -12,6 +12,7 @@ Resources:
         - BalancerSG
         - GroupId
     Condition: WebEnabled
+  # El balanceador comprueba Nginx antes de enviar tráfico a cada instancia.
   Pool:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:

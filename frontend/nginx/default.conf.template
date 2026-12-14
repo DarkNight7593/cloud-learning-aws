@@ -11,6 +11,7 @@ server {
     proxy_ssl_verify_depth 4;
     location = /health { return 200 'ok'; }
     location = /api/org/crear { return 403; }
+    # Las URL se sustituyen al arrancar Nginx para reutilizar la misma imagen.
     location /api/org/ { proxy_pass ${ORG_API}/org/; }
     location /api/usuario/ { proxy_pass ${USER_API}/usuario/; }
     location /api/curso/ { proxy_pass ${COURSE_API}/curso/; }

@@ -52,6 +52,7 @@ functions:
         method: get
 resources:
   Resources:
+    # La imagen anterior permite retirar de S3 una reserva cancelada.
     TablaCompras:
       Type: AWS::DynamoDB::Table
       Properties:

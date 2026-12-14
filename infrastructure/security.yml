@@ -34,6 +34,7 @@ Resources:
       VpcId:
         Ref: Vpc
       GroupDescription: Cloud Learning Lambda
+  # Solo las funciones con LambdaSG pueden llamar a FastAPI.
   SearchSG:
     Type: AWS::EC2::SecurityGroup
     Properties:

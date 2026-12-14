@@ -43,6 +43,7 @@ Resources:
       Tags:
       - Key: Name
         Value: campus-${sls:stage}-Search
+  # Ambas instancias descargan el mismo commit y reciben sus URL al arrancar.
   FrontA:
     DependsOn:
     - DefaultRoute

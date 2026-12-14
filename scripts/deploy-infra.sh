@@ -28,3 +28,19 @@ infrastructure() (
   cd infrastructure
   serverless "$1" --stage "$STAGE" --region "$AWS_REGION"
 )
+
+deploy_infrastructure() {
+  # En una actualización conservamos la web con sus direcciones actuales.
+  if verify_stack campus-infra && [[ $(output campus-infra Host) != None ]]; then
+    load_apis
+  fi
+  infrastructure deploy
+  load_network
+}
+
+deploy_frontend() {
+  # Nginx necesita las URL que API Gateway asigna tras la primera publicación.
+  load_apis
+  infrastructure deploy
+  wait_frontend
+}

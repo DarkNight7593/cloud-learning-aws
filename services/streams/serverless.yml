@@ -17,6 +17,7 @@ provider:
     shouldStartNameWithService: true
 build:
   esbuild: false
+# Los lotes se reanudan desde el primer evento que falle.
 functions:
   procesarCursosStream:
     handler: streams/handlers/course-stream.handler

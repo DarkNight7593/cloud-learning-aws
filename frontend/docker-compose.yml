@@ -3,6 +3,7 @@ services:
     build: .
     restart: unless-stopped
     ports: ["80:80"]
+    # Los endpoints vienen de las salidas de CloudFormation.
     environment:
       ORG_API: ${ORG_API:?}
       USER_API: ${USER_API:?}

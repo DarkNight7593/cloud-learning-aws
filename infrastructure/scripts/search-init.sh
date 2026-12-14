@@ -4,11 +4,14 @@ cd /opt/campus
 install -m 755 infrastructure/scripts/update.sh /usr/local/bin/update.sh
 ln -sf /usr/local/bin/update.sh /home/ubuntu/update.sh
 apt-get install -y python3-venv
+# Elasticsearch necesita suficientes regiones de memoria para abrir sus índices.
 echo 'vm.max_map_count=1048576' >/etc/sysctl.d/80-elastic.conf
 sysctl -p /etc/sysctl.d/80-elastic.conf
 docker pull elasticsearch:8.19.10
 python3 -m venv /opt/search-env
 /opt/search-env/bin/pip install -r search/requirements.txt
+
+# FastAPI administra los contenedores desde el host de búsqueda.
 id campus >/dev/null 2>&1 || useradd --system --create-home --groups docker campus
 cat >/etc/systemd/system/campus-search.service <<'UNIT'
 [Unit]

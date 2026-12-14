@@ -1,4 +1,5 @@
 name: campus-local
+# Las credenciales ficticias y los endpoints locales aíslan la demo de la cuenta AWS.
 x-aws: &local
   AWS_ACCESS_KEY_ID: local
   AWS_SECRET_ACCESS_KEY: local

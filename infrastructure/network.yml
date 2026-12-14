@@ -106,6 +106,7 @@ Resources:
         Ref: PrivateRoutes
       SubnetId:
         Ref: PrivateB
+  # Las subredes privadas acceden a los datos sin salir a Internet.
   DynamodbEndpoint:
     Type: AWS::EC2::VPCEndpoint
     Properties:

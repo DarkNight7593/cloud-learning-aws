@@ -3,6 +3,7 @@ USER root
 RUN mkdir -p /home/dynamodblocal/data && chown 1000:1000 /home/dynamodblocal/data
 USER 1000:1000
 
+# El adaptador de identidad comparte los controladores Python de AWS.
 FROM python:3.12-slim AS identity
 WORKDIR /app
 COPY local/requirements.txt .

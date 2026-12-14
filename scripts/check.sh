@@ -2,6 +2,7 @@
 fail() { echo "$*" >&2; exit 1; }
 
 load_config() {
+  # Leemos solo las variables admitidas para evitar ejecutar el contenido del archivo.
   if [[ -f .env ]]; then
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
       [[ -z "$key" || "$key" == '#'* ]] && continue
@@ -45,6 +46,7 @@ prepare_release() {
   mkdir -p .build
   export REPOSITORY_URL=${REPOSITORY_URL:-$(git remote get-url origin)}
   [[ $REPOSITORY_URL =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "Usa una URL pública HTTPS de GitHub"
+  # Las instancias deben descargar exactamente la revisión que se está desplegando.
   DEPLOY_SHA=$(git rev-parse HEAD)
   export DEPLOY_SHA
   [[ $(git ls-remote "$REPOSITORY_URL" refs/heads/main | cut -f1) == "$DEPLOY_SHA" ]] || fail "HEAD debe coincidir con main publicado"

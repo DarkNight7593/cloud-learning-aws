@@ -11,4 +11,6 @@ if [[ ! -f /swapfile ]]; then
   swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
+
+# La configuración de cada entorno vive fuera del repositorio.
 docker compose --env-file /etc/campus.env -f frontend/docker-compose.yml up -d --build --wait

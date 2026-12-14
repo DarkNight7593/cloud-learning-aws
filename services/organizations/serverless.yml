@@ -15,6 +15,7 @@ provider:
   apiGateway:
     shouldStartNameWithService: true
 functions:
+  # El alta de instituciones se reserva al operador autenticado en AWS.
   crearorg:
     handler: handlers.main.Lambda_CrearOrganizacion
     events:

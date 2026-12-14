@@ -11,6 +11,7 @@ def main():
     client = boto3.client("lambda")
     db = boto3.client("dynamodb")
     count = 0
+    # Al reemplazar la EC2 hay que recrear los índices antes de enviar cursos.
     for page in db.get_paginator("scan").paginate(TableName=stage+"-t_org"):
         for row in page["Items"]:
             provision(row["tenant_id"]["S"], row["nombre"]["S"])

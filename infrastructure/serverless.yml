@@ -6,6 +6,7 @@ provider:
     Project: cloud-learning-aws
   region: ${env:AWS_REGION, 'us-east-1'}
   stage: ${env:STAGE, 'dev'}
+  # La primera fase prepara la red. La segunda habilita la web con sus API.
   stackParameters:
   - ParameterKey: EnvironmentMode
     ParameterValue: ${env:AWS_MODE}

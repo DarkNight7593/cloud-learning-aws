@@ -1,4 +1,5 @@
 services:
+  # En la demo cada organización tiene un índice en el mismo nodo.
   elasticsearch:
     image: elasticsearch:8.19.10
     environment:

@@ -1,4 +1,5 @@
 Resources:
+  # Academy reutiliza LabInstanceProfile. Solo Standard crea un perfil propio.
   MachineRole:
     Condition: Standard
     Type: AWS::IAM::Role

@@ -1,39 +1,58 @@
 #!/usr/bin/env bash
-# Se empaqueta una carpeta aislada por servicio. Lambda proporciona boto3 y el SDK JS v3.
+
+# El paquete conserva las rutas que usa cada runtime para importar código compartido.
+package_service() {
+  local name=$1 destination=$2
+  local source_dir="services/$name"
+  mkdir -p "$destination/shared"
+  cp "$source_dir"/*.yml "$destination/"
+
+  case "$name" in
+    users|organizations)
+      cp -R services/shared/python "$destination/shared/"
+      cp -R "$source_dir/handlers" "$source_dir/openapi.json" "$destination/" ;;
+    *)
+      mkdir "$destination/$name"
+      cp -R services/shared/node "$destination/shared/"
+      cp -R "$source_dir/handlers" "$destination/$name/"
+      if [[ $name != streams ]]; then
+        cp "$source_dir/openapi.json" "$destination/$name/"
+      fi ;;
+  esac
+}
+
 service() (
-  name=$1
+  local name=$1 action=$2 stack destination
   case "$name" in
     users|organizations|courses|schedules|purchases|streams) ;;
     *) fail "Servicio desconocido: $name" ;;
   esac
-  stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
-  if [[ $2 == deploy ]]; then verify_stack "$stack" || true; fi
-  mkdir -p "$ROOT/.build"
-  dest=$(mktemp -d "$ROOT/.build/$name.XXXXXX")
-  cp services/"$name"/*.yml "$dest/"
-  if [[ $name == users || $name == organizations ]]; then
-    cp -R services/"$name"/handlers services/"$name"/openapi.json "$dest/"
-    mkdir "$dest/shared"
-    cp -R services/shared/python "$dest/shared/"
-  else
+
+  if [[ $action == deploy ]]; then
     stack=$(awk '/^service:/ { print $2 }' "services/$name/serverless.yml")
-  if [[ $2 == deploy ]]; then verify_stack "$stack" || true; fi
-  mkdir -p "$dest/$name" "$dest/shared"
-    cp -R services/shared/node "$dest/shared/"
-    cp -R services/"$name"/handlers "$dest/$name/"
-    if [[ $name != streams ]]; then cp services/"$name"/openapi.json "$dest/$name/"; fi
+    # Una pila ausente permite el primer despliegue. Una pila ajena detiene el proceso.
+    verify_stack "$stack" || true
   fi
-  cd "$dest"
-  if [[ $2 == inspect ]]; then
-    printf '%s\n' "$dest"
-  else
-    serverless "$2" --stage "$STAGE" --region "$AWS_REGION"
+
+  mkdir -p "$ROOT/.build"
+  destination=$(mktemp -d "$ROOT/.build/$name.XXXXXX")
+  package_service "$name" "$destination"
+  if [[ $action == inspect ]]; then
+    printf '%s\n' "$destination"
+    return
   fi
+
+  cd "$destination"
+  serverless "$action" --stage "$STAGE" --region "$AWS_REGION"
 )
 
 deploy_api() {
-  if [[ $1 == all ]]; then
-    for name in users organizations schedules courses purchases; do service "$name" deploy; done
-  else service "$1" deploy
+  local name
+  if [[ $1 != all ]]; then
+    service "$1" deploy
+    return
   fi
+  for name in users organizations schedules courses purchases; do
+    service "$name" deploy
+  done
 }
