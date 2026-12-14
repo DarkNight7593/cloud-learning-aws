@@ -10,13 +10,9 @@ El formulario solicita organización, perfil, DNI de ocho dígitos y contraseña
 | Consultar inscritos | — | Cursos propios | Institución |
 | Listar usuarios y editar organización | — | — | Institución |
 
-## Sesión
+## Cómo se decide el acceso
 
-Las contraseñas se procesan con PBKDF2-HMAC-SHA256 y una sal aleatoria por cuenta. Cada sesión dura una hora. Solo se guarda el hash SHA-256 del token aleatorio. Las dos EC2 web comparten la sesión que las funciones Lambda verifican en DynamoDB.
-
-La cookie `campus` usa `HttpOnly` y `SameSite=Strict`. La demo HTTP desactiva `Secure` en la cookie. Tanto la contraseña como la sesión viajan sin cifrar. Usa solo cuentas ficticias.
-
-Las solicitudes de escritura requieren la cabecera `X-Campus: web`. Nginx ofrece un único origen y la API no habilita CORS general. Las Lambdas validan el perfil y el propietario del recurso. La caducidad se comprueba al leer y el logout elimina la sesión. TTL limpia los registros vencidos en AWS.
+La [sesión](sessions.md) identifica la institución, el perfil y el DNI. Después, la Lambda comprueba si esa cuenta puede realizar la operación. Por ejemplo, [`managedCourse`](../services/shared/node/domain.js) busca el curso en la institución de la sesión y admite al instructor responsable o a un administrador de esa institución.
 
 ## Operaciones restringidas
 

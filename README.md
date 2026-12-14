@@ -2,7 +2,7 @@
 
 Plataforma de matrícula para varias instituciones. El administrador gestiona usuarios, el instructor publica cursos y horarios, y el estudiante reserva un turno y confirma su inscripción. Cada institución mantiene su propio catálogo.
 
-[Arquitectura](#arquitectura-en-aws) · [Despliegue](#despliegue-en-aws) · [Demo local](#demo-local) · [Modelo de datos](docs/database.md) · [Acceso y perfiles](docs/authentication.md)
+[Arquitectura](#arquitectura-en-aws) · [Despliegue](#despliegue-en-aws) · [Demo local](#demo-local) · [Modelo de datos](docs/database.md) · [Sesiones y tokens](docs/sessions.md) · [Permisos](docs/authentication.md)
 
 ## Arquitectura en AWS
 
@@ -10,92 +10,102 @@ Plataforma de matrícula para varias instituciones. El administrador gestiona us
 flowchart TD
   U[Navegador] --> ALB[Application Load Balancer]
   subgraph VPC["VPC · Dos zonas de disponibilidad"]
-    ALB --> A["EC2 web A · React y Nginx"]
-    ALB --> B["EC2 web B · React y Nginx"]
-    S["EC2 de búsqueda · FastAPI y Elasticsearch"]
+    ALB --> A["EC2 A · React y Nginx"]
+    ALB --> B["EC2 B · React y Nginx"]
+    S["EC2 · FastAPI y Elasticsearch"]
   end
   A --> G["API Gateway · 5 API REST"]
   B --> G
   G --> L["29 funciones Lambda"]
-  L --> D[("DynamoDB · 6 tablas")]
-  L -->|Consulta privada| S
-  D --> E[DynamoDB Streams]
-  E --> C["2 Lambda · Cursos y horarios"]
-  E --> P["1 Lambda · Compras"]
-  C -->|Actualizan el índice| S
+  L -->|Búsqueda privada| S
+  subgraph DB["DynamoDB · 6 tablas"]
+    ID[("Identidad<br/>t_org · t_usuario · t_token")]
+    CAT[("Catálogo<br/>t_curso · t_horario")]
+    ORD[("Matrículas<br/>t_compras")]
+  end
+  L --> ID
+  L --> CAT
+  L --> ORD
+  CAT -->|Streams| C["2 Lambda de indexación"]
+  C --> S
+  ORD -->|Stream| P["Lambda de compras"]
   P --> F[("S3 privado")]
 ```
 
-- **Web.** El [balanceador](infrastructure/load-balancer.yml) comprueba `/health` y distribuye las peticiones entre dos EC2 en zonas distintas. Ambas sirven React con Nginx en Docker y comparten las sesiones mediante DynamoDB.
-- **Matrícula.** Reservar ocupa una plaza. Al confirmar, una [transacción](services/purchases/handlers/main.js) cambia la reserva por una inscripción. El instructor ve la matrícula de inmediato. Un [consumidor](services/streams/handlers/purchase-stream.js) exporta la compra a S3 después.
-- **Búsqueda.** Los cambios en cursos y horarios actualizan un índice por institución de forma asíncrona. Una tercera EC2 aloja el buscador. Solo las Lambda autorizadas acceden a [FastAPI por la red privada](infrastructure/security.yml).
+- **Sesión.** El [balanceador](infrastructure/load-balancer.yml) reparte las peticiones entre dos webs. Ambas usan las mismas API. Las Lambda consultan [la sesión en `t_token`](docs/sessions.md), así que el usuario puede cambiar de servidor sin volver a identificarse.
+- **Matrícula.** Reservar ocupa una plaza en `t_horario`. Al confirmar, una [transacción](services/purchases/handlers/main.js) sustituye la reserva por la inscripción en `t_compras`. El instructor puede verla antes de que el [consumidor](services/streams/handlers/purchase-stream.js) exporte la compra a S3.
+- **Búsqueda.** Los cambios de cursos y horarios actualizan un índice por institución. Las Lambda autorizadas consultan [FastAPI por la red privada](infrastructure/security.yml).
 
-### Dónde se crean las cinco API
+### API y tablas de DynamoDB
 
-Al ejecutar `all`, [deploy.sh](deploy.sh) llama a [deploy_api all](services/deploy.sh) después de preparar la red. Serverless crea **una API REST por servicio** en la región elegida. Cada `serverless.yml` declara sus rutas en `functions → events → http`.
+[Serverless](services/deploy.sh) crea una API REST por servicio. Cada fila enlaza la pila de CloudFormation con las tablas que crea. El [modelo de datos](docs/database.md) detalla sus claves e índices.
 
-| Pila con STAGE=dev | Ruta de Nginx | Función | Contrato |
+| Pila en `dev` | Ruta de Nginx | Tablas | Contrato |
 |---|---|---|---|
-| [api-usuario-dev](services/users/serverless.yml) | `/api/usuario/` | Registro y sesiones | [OpenAPI](services/users/openapi.json) |
-| [api-org-dev](services/organizations/serverless.yml) | `/api/org/` | Instituciones e índices | [OpenAPI](services/organizations/openapi.json) |
-| [api-horario-dev](services/schedules/serverless.yml) | `/api/horario/` | Turnos y cupos | [OpenAPI](services/schedules/openapi.json) |
-| [api-curso-dev](services/courses/serverless.yml) | `/api/curso/` | Catálogo y búsqueda | [OpenAPI](services/courses/openapi.json) |
-| [api-compras-dev](services/purchases/serverless.yml) | `/api/compra/` | Reservas e inscripciones | [OpenAPI](services/purchases/openapi.json) |
+| [api-usuario-dev](services/users/serverless.yml) | `/api/usuario/` | `t_usuario`, `t_token` | [OpenAPI](services/users/openapi.json) |
+| [api-org-dev](services/organizations/serverless.yml) | `/api/org/` | `t_org` | [OpenAPI](services/organizations/openapi.json) |
+| [api-horario-dev](services/schedules/serverless.yml) | `/api/horario/` | `t_horario` | [OpenAPI](services/schedules/openapi.json) |
+| [api-curso-dev](services/courses/serverless.yml) | `/api/curso/` | `t_curso` | [OpenAPI](services/courses/openapi.json) |
+| [api-compras-dev](services/purchases/serverless.yml) | `/api/compra/` | `t_compras` | [OpenAPI](services/purchases/openapi.json) |
 
-Para verlas, abre **API Gateway → APIs** en la región configurada. Antes de arrancar las webs, [load_apis](scripts/deploy-infra.sh) lee las cinco salidas `ServiceEndpoint` de CloudFormation y las entrega a [Nginx](frontend/nginx/default.conf.template) en ambas webs.
+En AWS, busca las API en **API Gateway → APIs** y las tablas en **DynamoDB → Tablas**. Los nombres de las tablas llevan el prefijo del entorno, por ejemplo `dev-t_token`.
 
 ## Despliegue en AWS
 
-El primer despliegue ejecuta **8 operaciones sobre 7 pilas** de CloudFormation. La [pila de infraestructura](infrastructure/serverless.yml) se actualiza al final, cuando ya se conocen las URL.
+[deploy.sh](deploy.sh) crea **7 pilas de CloudFormation**. Actualiza la [infraestructura](infrastructure/serverless.yml) al final para entregar las cinco URL de las API a [Nginx](frontend/nginx/default.conf.template).
 
 ```mermaid
 flowchart LR
-  A["1 · Red y búsqueda"] --> B["2 a 6 · Cinco API y tablas"]
-  B --> C["7 · Streams y S3"]
-  C --> D["8 · Balanceador y dos webs"]
+  A["Red y búsqueda"] --> B["5 API y 6 tablas"]
+  B --> C["Streams y S3"]
+  C --> D["Balanceador y 2 webs"]
 ```
 
-**Requisitos.** Git Bash, AWS CLI v2, Node.js 22 o superior, Serverless Framework v4 autenticado y Python 3.11 o superior. Usa un perfil con permisos de despliegue e IAM. El repositorio debe ser público y la copia local estar limpia y sincronizada con `main`.
+### 1. Preparar el entorno
 
-### Configurar el entorno
+Necesitas AWS CLI v2, Node.js 22 o superior, Serverless Framework v4 autenticado y Python 3.11 o superior. Las EC2 clonan el commit publicado en GitHub. Usa un `origin` público y una copia limpia sincronizada con `main`.
+
+Abre Bash en la raíz del proyecto. En Windows, usa Git Bash.
 
 ```bash
+# Crea la configuración local la primera vez.
 cp .env.example .env
+
+# Instala las dependencias para cargar datos y crear cuentas.
 python3 -m pip install -r ingestion/requirements.txt
 ```
 
-Edita `.env` a partir del [ejemplo](.env.example). Indica tu perfil en `AWS_PROFILE` u omite esa línea en CloudShell. Por defecto se usa `us-east-1` y el entorno `dev`. No guardes credenciales en Git.
+En `.env`, indica en `AWS_PROFILE` tu perfil con permisos de despliegue e IAM. En CloudShell, quita esa línea del [ejemplo](.env.example). Para habilitar la demo, cambia `ALLOW_HTTP_DEMO` a `true`. **Usa solo datos ficticios porque la conexión HTTP no está cifrada.**
 
-Las EC2 clonan el commit de `main` del remoto `origin` de GitHub (HTTPS o SSH). Para la demo, pon `ALLOW_HTTP_DEMO=true` en `.env`. El balanceador ofrece **HTTP sin cifrar**. Usa solo identidades y contraseñas ficticias. Mantén el valor en `false` si no quieres habilitar la demo.
+### 2. Desplegar y entrar
 
-### Crear, probar y retirar
+Ejecuta cada comando en orden. Comprueba la cuenta y la región antes de crear recursos.
 
-```bash
-./deploy.sh check
-./deploy.sh all
-./deploy.sh seed
-./deploy.sh admin udemy
-```
+| Comando | Qué hace |
+|---|---|
+| `./deploy.sh check` | Comprueba las herramientas y muestra la cuenta y la región. |
+| `./deploy.sh all` | Crea o actualiza el entorno, espera a las dos webs y muestra la URL. |
+| `./deploy.sh seed` | Carga Udemy y CursarPlus con tres cursos por institución y cuentas de prueba con contraseñas aleatorias. |
+| `./deploy.sh admin udemy` | Pide DNI ficticio, nombre y contraseña para crear tu acceso de administrador. Si la institución no existe, también la crea. |
 
-Verifica cuenta y región con `check` antes de ejecutar `all`. Espera a que ambas webs respondan. En AWS, `seed` prepara **Udemy y CursarPlus**, cada una con tres cursos, un instructor, un alumno, una reserva y una matrícula. Las cuentas de ejemplo tienen contraseñas aleatorias.
+Abre la URL, elige **Udemy → Administrador** e inicia sesión con los datos que acabas de registrar.
 
-### Crear otra institución
+### 3. Consultar o retirar la demo
 
-Desde la terminal del operador, ejecuta `./deploy.sh admin mi-campus`. Escribe el DNI ficticio de ocho dígitos, el nombre y la contraseña del administrador. Si la institución es nueva, el comando crea su índice y la registra sin cursos. Si ya existe, añade un administrador sin sobrescribir cuentas. Usa un identificador de 3 a 32 caracteres que empiece por una letra y contenga solo letras minúsculas de la a a la z, números o guiones.
-
-Para administrar CursarPlus, usa `./deploy.sh admin cursarplus`. Para añadir un tercer catálogo de ejemplo, ejecuta `./deploy.sh seed edutec`. Cada administrador pertenece a una sola institución.
-
-### Retirar la demo en AWS
-
-Espera a que se procesen las compras pendientes. **`./deploy.sh destroy` elimina las siete pilas y todos sus datos** al confirmar cuenta, región y entorno. Revisa los registros y artefactos que queden fuera de las pilas. Para repetir la prueba, ejecuta `all`, `seed` y `admin udemy`.
+| Comando | Qué hace |
+|---|---|
+| `./deploy.sh status` | Muestra la URL y qué servidores web responden. |
+| `./deploy.sh destroy` | Tras confirmar cuenta, región y entorno, **elimina las siete pilas y sus datos**, incluidas las cuentas y las compras. |
 
 <details>
-<summary>Estado, actualizaciones y recuperación</summary>
+<summary>Despliegue parcial, actualizaciones y recuperación</summary>
 
-- `./deploy.sh status` muestra la URL y la salud de las webs. Si falla el arranque, revisa `/var/log/cloud-init-output.log` en la EC2.
-- `sudo /usr/local/bin/update.sh` actualiza la EC2 desde `main`. Ejecuta el [script](infrastructure/scripts/update.sh) en una máquina a la vez.
-- Si pierdes el disco de búsqueda, ejecuta `./deploy.sh reindex` desde tu terminal para reconstruir los índices desde DynamoDB.
-- El [script de retirada](scripts/destroy.sh) comprueba el propietario y vacía el bucket de compras antes de borrar las pilas. Se detiene si detecta versionado.
+- `./deploy.sh infra` prepara la red y el buscador, o actualiza la infraestructura existente.
+- `./deploy.sh api` publica las cinco API. Añade el nombre del servicio para actualizar solo una.
+- `./deploy.sh streams` actualiza los consumidores de eventos y su bucket de compras.
+- Para actualizar el código desde `main`, ejecuta [`sudo /usr/local/bin/update.sh`](infrastructure/scripts/update.sh) en cada EC2, una a la vez.
+- Si pierdes los índices, ejecuta `./deploy.sh reindex` desde tu terminal para reconstruirlos desde DynamoDB.
+- Antes de [retirar la demo](scripts/destroy.sh), espera a que terminen las compras. Después revisa si quedan registros o artefactos fuera de las pilas.
 
 </details>
 
