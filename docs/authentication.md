@@ -1,21 +1,22 @@
-# Acceso y permisos
+# Identidad y permisos
 
-El formulario solicita organización, perfil, DNI de ocho dígitos y contraseña. Las credenciales se verifican en la [Lambda de usuarios](../services/users/handlers/main.py). Elegir un perfil en pantalla solo identifica la cuenta a consultar.
+Las Lambda autorizan cada operación según la **institución, el perfil y la titularidad del recurso**. La [sesión](sessions.md) aporta la institución, el rol y el DNI.
 
-| Operación | Estudiante | Instructor | Administrador |
-|---|---|---|---|
-| Alta de cuenta | Registro público | Alta por administrador | Operador autorizado |
-| Reservar y confirmar | Propias | — | — |
-| Crear cursos y gestionar horarios | — | Cursos propios | Supervisión institucional |
-| Consultar inscritos | — | Cursos propios | Institución |
-| Listar usuarios y editar organización | — | — | Institución |
+| Perfil | Alta | Permisos |
+|---|---|---|
+| Estudiante | Registro público | Consultar el catálogo, reservar turnos y confirmar matrículas propias. |
+| Instructor | Administrador | Publicar cursos, gestionar horarios y consultar inscritos en sus cursos. |
+| Administrador | Operador de AWS | Registrar instructores, consultar usuarios y gestionar la institución, sus cursos y horarios. |
 
-## Cómo se decide el acceso
+## Controles de acceso
 
-La [sesión](sessions.md) identifica la institución, el perfil y el DNI. Después, la Lambda comprueba si esa cuenta puede realizar la operación. Por ejemplo, [`managedCourse`](../services/shared/node/domain.js) busca el curso en la institución de la sesión y admite al instructor responsable o a un administrador de esa institución.
+- [Usuarios](../services/users/handlers/main.py) verifica las credenciales y restringe el registro público al perfil de estudiante.
+- [Organizaciones](../services/organizations/handlers/main.py) limita la edición a la institución del administrador.
+- [`managedCourse`](../services/shared/node/domain.js) autoriza cambios al instructor responsable o al administrador de la institución.
+- [Compras](../services/purchases/handlers/main.js) vincula cada reserva al estudiante autenticado.
 
-## Operaciones restringidas
+Las rutas protegidas devuelven `401` por sesión ausente, inválida o vencida y `403` por falta de permisos. Las [escrituras web](../services/shared/node/api.js) requieren la cabecera `X-Campus: web`.
 
-La creación de organizaciones requiere firma IAM en API Gateway. El alta de administradores se realiza desde el [script del operador](../ingestion/main.py) con permisos AWS y contraseña solicitada sin eco. La aplicación pública no admite el alta de administradores.
+## Administración en AWS
 
-El perfil de AWS CLI identifica al operador. Los roles de Lambda permiten ejecutar la lógica del servicio. El perfil EC2 se asigna a las máquinas. Estos permisos son independientes de los perfiles de la aplicación.
+La [ruta de alta de instituciones](../services/organizations/serverless.yml) exige autorización IAM. El [operador](../ingestion/main.py) invoca la Lambda de organizaciones y registra al administrador en DynamoDB.

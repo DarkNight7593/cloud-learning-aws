@@ -1,35 +1,46 @@
 # Modelo de datos en DynamoDB
 
-Cada entorno utiliza un prefijo, por ejemplo `dev-t_curso`. El identificador de institución se obtiene de la sesión y forma parte de las claves. Las seis tablas usan capacidad bajo demanda.
+Las **seis tablas bajo demanda** incluyen la institución en su clave de partición. El nombre de cada tabla incorpora el entorno, como `dev-t_curso`.
 
-| Tabla | Clave de partición | Clave de orden | Consulta |
+## Tablas y patrones de acceso
+
+| Tabla | Clave de partición | Clave de ordenación | Consulta principal |
 |---|---|---|---|
-| [t_org](../services/organizations/serverless.yml) | tenant_id | — | Datos de la organización |
-| [t_usuario](../services/users/serverless.yml) | tenant_id_rol | dni | Usuarios de un perfil |
-| [t_token](../services/users/serverless.yml) | tenant_id | token | Verificar una sesión por su hash |
-| [t_curso](../services/courses/serverless.yml) | tenant_id | curso_id | Oferta de una institución |
-| [t_horario](../services/schedules/serverless.yml) | tenant_id_curso_id | horario_id | Turnos del curso |
-| [t_compras](../services/purchases/serverless.yml) | tenant_id_dni_estado | curso_id | Carrito o matrículas de una persona |
+| [t_org](../services/organizations/serverless.yml) | `tenant_id` | — | Datos de una institución. |
+| [t_usuario](../services/users/serverless.yml) | `tenant_id_rol` | `dni` | Cuenta por institución, perfil y DNI. |
+| [t_token](../services/users/serverless.yml) | `tenant_id` | `token` | [Sesión](sessions.md) por el hash del token. |
+| [t_curso](../services/courses/serverless.yml) | `tenant_id` | `curso_id` | Catálogo de una institución. |
+| [t_horario](../services/schedules/serverless.yml) | `tenant_id_curso_id` | `horario_id` | Turnos de un curso. |
+| [t_compras](../services/purchases/serverless.yml) | `tenant_id_dni_estado` | `curso_id` | Reservas o inscripciones de un estudiante. |
 
-Se unen los componentes de una clave con `#`. Por ejemplo, `sur#10000001#reservado` agrupa las reservas de una cuenta ficticia.
+La [clave](../services/shared/node/domain.js) `udemy#10000001#reservado` agrupa el carrito de un estudiante. Dentro de esa partición, `curso_id` identifica cada reserva.
 
-## Índices secundarios
+## Transacciones de matrícula
 
-- `tenant_instructor_index` agrupa los cursos de un docente de la institución.
-- `tenant_horario_index` permite localizar horarios por institución.
-- `tenant_curso_index` recupera las compras por curso y estudiante.
-- `tenant_curso_horario_index` permite consultar por curso y horario.
+La [Lambda de compras](../services/purchases/handlers/main.js) actualiza la reserva y la ocupación de forma atómica.
 
-Los índices secundarios globales pueden tardar en reflejar cambios. Las lecturas de tablas base utilizan consistencia fuerte en las operaciones críticas. Las consultas internas recorren las páginas con `LastEvaluatedKey`.
+| Operación | Escritura en `t_compras` | `t_horario.ocupados` |
+|---|---|---|
+| Reservar | Crea una reserva única por estudiante y curso sin inscripción previa. | +1 |
+| Confirmar | Sustituye la reserva del mismo turno por una inscripción. | Sin cambio |
+| Cancelar | Elimina la reserva del turno. | −1 |
 
-## Consistencia
+Las [inscripciones confirmadas](../services/courses/handlers/main.js) conservan el precio original del curso.
 
-Una persona puede reservar un único turno por curso. La [transacción](../services/purchases/handlers/main.js) comprueba que no exista una inscripción previa. Para confirmar debe existir una reserva del mismo horario. Un intento duplicado devuelve 409. Al cancelar una reserva se libera el turno.
+## Índices secundarios globales
 
-Los cambios de precio respetan el precio de una inscripción confirmada. La edición de horarios conserva el contador de ocupación. Las modificaciones que excedan las 100 acciones de una transacción se rechazan. Las actualizaciones de datos derivados consultan índices secundarios y deben reconciliarse ante cambios simultáneos.
+| Índice | Tabla | Consulta |
+|---|---|---|
+| `tenant_instructor_index` | `t_curso` | Cursos por instructor. |
+| `tenant_horario_index` | `t_horario` | Turnos por institución. |
+| `tenant_curso_index` | `t_compras` | Compras por curso y estudiante. |
+| `tenant_curso_horario_index` | `t_compras` | Compras por curso y turno. |
 
-## Eventos
+Las [lecturas por clave en Node.js](../services/shared/node/db.js) usan consistencia fuerte. Los índices secundarios emplean consistencia eventual.
 
-Las tablas de cursos, horarios y compras publican la imagen anterior y nueva. Los [consumidores](../services/streams/serverless.yml) procesan lotes de cinco registros. Los de curso y horario vuelven a leer las tablas para reconstruir el documento. El de compras mantiene un objeto privado por clave de compra y retira el de una reserva cancelada. Es una proyección del estado actual, sin historial de auditoría inmutable.
+## DynamoDB Streams
 
-Los objetos de compras incluyen información del alumno. Usa únicamente datos ficticios durante las pruebas.
+Los [tres consumidores](../services/streams/serverless.yml) procesan lotes de hasta cinco registros.
+
+- **Elasticsearch.** Los [consumidores de cursos y horarios](../services/streams/handlers/eventos.js) reconstruyen el documento del curso con los datos actuales.
+- **S3.** El [consumidor de compras](../services/streams/handlers/purchase-stream.js) mantiene un objeto privado por compra y elimina las reservas canceladas.
