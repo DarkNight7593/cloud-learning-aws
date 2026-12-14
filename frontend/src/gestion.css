@@ -1,0 +1,23 @@
+.gestion { padding-bottom: 68px }
+.cabecera { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:32px; border-radius:20px; background:#e4efff }
+.cabecera h1 { margin:6px 0; font-size:clamp(28px,3vw,38px); letter-spacing:-1.3px }
+.cabecera p, .linea small { color:#495e7b }
+.cabecera.institucion { background:#dff3ee }
+.cabecera.institucion .rotulo { color:#006755 }
+.filtrar { padding:12px 15px; width:min(100%,365px); background:white; border-radius:10px; border:1px solid var(--borde); margin:24px 0 16px }
+.registro { border-radius:16px; background:white; border:1px solid var(--borde) }
+.linea { display:flex; gap:16px; align-items:center; padding:20px; flex-wrap:wrap; font-size:14px; line-height:1.55 }
+.linea + .linea { border-top:1px solid var(--borde) }
+.linea h2 { font-size:17px; letter-spacing:-.35px; overflow-wrap:anywhere }
+.linea>div:first-child { flex:1 1 240px; min-width:0 }
+.linea button { color:var(--acento); min-height:32px }
+.indicadores { display:grid; grid-template-columns:repeat(4,1fr); margin:24px 0; gap:14px }
+.indicadores div { padding:20px; background:white; border-radius:14px; border:1px solid var(--borde); color:var(--gris) }
+.indicadores b { font-size:30px; display:block; color:#12233f }
+@media(max-width:760px) {
+  .cabecera { padding:22px }
+  .linea { gap:10px }
+  .linea>div:first-child { flex-basis:100% }
+  .indicadores { grid-template-columns:repeat(2,1fr) }
+  .indicadores div { padding:14px }
+}
