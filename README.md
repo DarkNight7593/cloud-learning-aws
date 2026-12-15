@@ -134,6 +134,24 @@ Abre la URL, elige **Udemy → Administrador** e inicia sesión con los datos qu
 | `./deploy.sh destroy` | Tras confirmar cuenta, región y entorno, **elimina las siete pilas y sus datos**, incluidas las cuentas y las compras. |
 
 <details>
+<summary>Registros de API y eventos en CloudWatch</summary>
+
+En la región del despliegue, abre **CloudWatch → Registros → Grupos de registros** y busca `/aws/lambda/`. Cada petición genera una línea JSON con la función, el resultado, el código HTTP y la duración en milisegundos. En AWS, `requestId` identifica la invocación.
+
+| Operación en `dev` | Función | Campos para filtrar |
+|---|---|---|
+| Inicio de sesión | `api-usuario-dev-login` | `http_status` 200 o 401 |
+| Confirmación de matrícula | `api-compras-dev-comprarCurso` | `estado` = `inscrito`, `curso_id` |
+| Exportación a S3 | `sync-elasticsearch-dev-procesarComprasStream` | `evento` = `INSERT`, `accion` = `PutObject` |
+| Actualización del buscador | `sync-elasticsearch-dev-procesarHorariosStream` | `tabla` = `t_horario`, `destino` = `elasticsearch` |
+
+Los consumidores registran cada cambio procesado. Una confirmación retira la reserva y crea la inscripción, por lo que puede generar un `REMOVE` y un `INSERT` del mismo curso. La secuencia identifica el registro para sus reintentos. La API y el consumidor tienen identificadores de invocación distintos.
+
+Los registros de aplicación excluyen contraseñas, cookies, nombres, DNI, cuerpos de peticiones y claves de objetos de S3. En Docker se consultan con `docker compose logs -f api identity`.
+
+</details>
+
+<details>
 <summary>Despliegue parcial, actualizaciones y recuperación</summary>
 
 - `./deploy.sh infra` prepara la red y el buscador, o actualiza la infraestructura existente.
