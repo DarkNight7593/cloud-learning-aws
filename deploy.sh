@@ -28,7 +28,10 @@ case "$cmd" in
   check) check_tools ;;
   status) status ;;
   # El operador puede crear administradores o cargar datos de ejemplo.
-  admin|seed) PYTHONPATH="$ROOT/services" python3 ingestion/main.py "$@" ;;
+  admin|seed)
+    # Git Bash identifica la terminal de MinTTY aunque Python reciba una tubería.
+    if [[ $OSTYPE == msys* && -t 1 ]]; then export CAMPUS_MINTTY=1; fi
+    PYTHONPATH="$ROOT/services" PYTHONUTF8=1 python3 ingestion/main.py "$@" ;;
   # Reconstruye el índice de búsqueda con los cursos de DynamoDB.
   reindex) PYTHONPATH="$ROOT:$ROOT/services" python3 scripts/reindex.py ;;
   # El despliegue parcial reutiliza la red que ya existe.

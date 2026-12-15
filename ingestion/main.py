@@ -5,26 +5,39 @@ import json
 import os
 import re
 import secrets
+import sys
 import time
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import boto3
 import requests
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared.python.credentials import hash_password
-from shared.python.http_api import TENANT, table
+from shared.python.http_api import TENANT, db, pages, table
 
 LOCAL = os.getenv("STAGE") == "local" and os.getenv("AWS_ENDPOINT_URL_DYNAMODB") == "http://dynamodb:8000"
 CATALOGS = {"udemy": "Udemy", "cursarplus": "CursarPlus", "edutec": "Edutec"}
-INSTRUCTORS = ["Lucía Rojas", "Bruno Vega", "Andrea León", "Diego Ortiz", "Sara Díaz"]
-STUDENTS = ["Sofía Luna", "Marco Gil", "Raúl Pérez", "Eva Flores", "Pablo Cruz", "Ana Luz"]
-SCHEDULES = [
-    ("h1", ["Lunes", "Miércoles"], "08:00", "10:00"),
-    ("h2", ["Martes", "Jueves"], "15:00", "17:00"),
-    ("h3", ["Sábado"], "18:00", "20:00"),
-]
+PROFILES = {"alumno": "Estudiante", "instructor": "Instructor", "admin": "Administrador"}
+INSTRUCTORS = [("20000001", "Lucía Rojas"), ("20000002", "Bruno Vega")]
+STUDENTS = {"10000001": "Sofía Luna", "10000002": "Marco Gil"}
+DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"]
+SHIFTS = {"h1": ("08:00", "10:00"), "h2": ("14:00", "16:00"), "h3": ("18:00", "20:00")}
+
+# Número de curso → alumno, turno y estado. Cada alumno estudia con ambos docentes.
+ACTIVITY = {
+    1: ("10000001", "h1", "inscrito"),
+    2: ("10000001", "h2", "reservado"),
+    4: ("10000002", "h2", "inscrito"),
+    5: ("10000002", "h1", "reservado"),
+    6: ("10000001", "h3", "reservado"),
+    7: ("10000001", "h1", "inscrito"),
+    8: ("10000002", "h1", "reservado"),
+    9: ("10000002", "h3", "inscrito"),
+}
 
 
 # Inserta un registro sin sobrescribir los datos de una carga anterior.
@@ -72,94 +85,126 @@ def provision(tenant, name):
     raise RuntimeError("No se pudo preparar la organización " + tenant)
 
 
-# Crea una cuenta ficticia con el perfil y el DNI indicados.
-def account(tenant, role, dni, name, password):
-    item = {
-        "tenant_id_rol": f"{tenant}#{role}",
-        "rol": role,
-        "dni": dni,
-        "full_name": name,
-        "password": password,
-    }
-    insert("usuario", item, "dni")
-    return item
+# Muestra la contraseña una sola vez, después de confirmar el alta.
+def account(tenant, role, dni, name):
+    key = {"tenant_id_rol": f"{tenant}#{role}", "dni": dni}
+    existing = table("usuario").get_item(Key=key, ConsistentRead=True, ProjectionExpression="full_name").get("Item")
+    if existing:
+        if existing["full_name"] != name:
+            raise ValueError(f"{tenant} · {role} {dni} ya pertenece a otra persona. Revisa el catálogo.")
+        return
+    password = "CampusLocal!2026" if LOCAL else secrets.token_urlsafe(18)
+    item = {**key, "rol": role, "full_name": name, "password": hash_password(password)}
+    table("usuario").put_item(Item=item, ConditionExpression="attribute_not_exists(dni)")
+    if not LOCAL:
+        print(f"{tenant} | {PROFILES[role]} | {name} | {dni} | {password}", flush=True)
 
 
-# Genera una reserva o inscripción de ejemplo con los datos del curso y el turno.
-def seed_purchase(course, slot, student, state):
-    purchase = {
-        **slot,
-        "tenant_id_dni_estado": f"{course['tenant_id']}#{student['dni']}#{state}",
-        "alumno_dni": student["dni"],
-        "alumno_nombre": student["full_name"],
+# Conserva al administrador que el operador haya creado con su propio DNI.
+def seed_accounts(tenant):
+    admins = table("usuario").query(
+        KeyConditionExpression=Key("tenant_id_rol").eq(f"{tenant}#admin"),
+        ConsistentRead=True, Limit=1, ProjectionExpression="dni",
+    )
+    if not admins["Items"]:
+        account(tenant, "admin", "90000001", "Valeria Ríos")
+    for dni, name in INSTRUCTORS:
+        account(tenant, "instructor", dni, name)
+    for dni, name in STUDENTS.items():
+        account(tenant, "alumno", dni, name)
+
+
+# Guarda los mismos datos de curso y turno que la API de compras.
+def purchase(course, slot, dni, state):
+    return {
+        "tenant_id_dni_estado": f"{course['tenant_id']}#{dni}#{state}",
+        "alumno_dni": dni,
+        "alumno_nombre": STUDENTS[dni],
         "estado": state,
+        "curso_id": course["curso_id"],
         "curso_nombre": course["nombre"],
         "precio": course["precio"],
         "fecha_inicio": course["inicio"],
         "fecha_fin": course["fin"],
         "instructor_dni": course["instructor_dni"],
         "instructor_nombre": course["instructor_nombre"],
+        "tenant_id_curso_id": slot["tenant_id_curso_id"],
+        "horario_id": slot["horario_id"],
+        "dias": slot["dias"],
+        "inicio_hora": slot["inicio_hora"],
+        "fin_hora": slot["fin_hora"],
     }
-    insert("compras", purchase, "curso_id")
 
 
-# Distribuye las reservas e inscripciones entre los turnos del catálogo.
-def seed_schedules(course, number, students):
-    tenant = course["tenant_id"]
-    course_id = course["curso_id"]
-    slots = SCHEDULES if LOCAL else [SCHEDULES[number]]
-    for slot_id, days, start, end in slots:
+# Prepara una escritura que solo acepta una clave nueva.
+def put(name, item, key):
+    return {"Put": {
+        "TableName": table(name).name,
+        "Item": item,
+        "ConditionExpression": f"attribute_not_exists({key})",
+    }}
+
+
+# Crea el curso, sus tres turnos y su matrícula en una sola transacción.
+def seed_course(tenant, number, course, monday):
+    # Cada bloque dura cuatro semanas. Cada docente dicta un curso por día.
+    block, position = divmod(number - 1, len(INSTRUCTORS) * len(DAYS))
+    teacher, day = divmod(position, len(DAYS))
+    dni, name = INSTRUCTORS[teacher]
+    start = monday + timedelta(weeks=4 * block, days=day)
+    course_id = f"{tenant}-{number:02d}"
+    course.update(
+        tenant_id=tenant, curso_id=course_id,
+        instructor_nombre=name, instructor_dni=dni, tenant_instructor=f"{tenant}#{dni}",
+        inicio=start.isoformat(), fin=(start + timedelta(weeks=3)).isoformat(),
+    )
+    writes = [put("curso", course, "curso_id")]
+    student, selected_slot, state = ACTIVITY.get(number, (None, None, None))
+    for slot_id, (begin, end) in SHIFTS.items():
+        occupied = selected_slot == slot_id
         slot = {
             "tenant_id": tenant,
             "tenant_id_curso_id": f"{tenant}#{course_id}",
             "curso_id": course_id,
             "horario_id": slot_id,
-            "dias": days,
-            "inicio_hora": start,
+            "dias": [DAYS[day]],
+            "inicio_hora": begin,
             "fin_hora": end,
-            "ocupados": 0,
+            "ocupados": int(occupied),
         }
-        # En AWS quedan dos cursos con compra y uno libre.
-        with_purchase = (number % 3 == 1 and slot_id == "h2") if LOCAL else number < 2
-        if with_purchase:
-            student = students[(number // 3) % len(students)]
-            state = "reservado" if number % 2 else "inscrito"
-            slot["ocupados"] = 1
-            seed_purchase(course, slot, student, state)
-        insert("horario", slot, "horario_id")
+        writes.append(put("horario", slot, "horario_id"))
+        if occupied:
+            writes.append(put("compras", purchase(course, slot, student, state), "curso_id"))
+    db.meta.client.transact_write_items(TransactItems=writes)
 
 
-# Carga las cuentas, los cursos y los horarios de una institución.
+# Omite los cursos existentes para respetar las ediciones y reservas canceladas.
 def seed(tenant):
+    mintty = sys.platform == "win32" and os.getenv("CAMPUS_MINTTY") == "1"
+    if not LOCAL and not (sys.stdout.isatty() or mintty):
+        raise SystemExit("Ejecuta seed en una terminal sin redirigir la salida para ver las contraseñas.")
     provision(tenant, CATALOGS[tenant])
-    password = hash_password("CampusLocal!2026" if LOCAL else secrets.token_urlsafe(32))
-    if LOCAL:
-        account(tenant, "admin", "90000001", "Valeria Ríos", password)
-    teachers = [
-        account(tenant, "instructor", str(dni), name, password)
-        for dni, name in enumerate(INSTRUCTORS if LOCAL else INSTRUCTORS[:1], start=20000001)
-    ]
-    students = [
-        account(tenant, "alumno", str(dni), name, password)
-        for dni, name in enumerate(STUDENTS if LOCAL else STUDENTS[:1], start=10000001)
-    ]
+    if not LOCAL:
+        print(f"\n{tenant} · Solo las cuentas nuevas muestran su contraseña. Guárdala ahora.")
+        print("Institución | Perfil | Nombre | DNI | Contraseña")
+    seed_accounts(tenant)
 
     path = Path(__file__).parent / "data" / f"{tenant}.json"
-    courses = json.loads(path.read_text(encoding="utf8"), parse_float=Decimal)
-    if not LOCAL:
-        courses = courses[:3]
-    for number, course in enumerate(courses):
-        teacher = teachers[number % len(teachers)]
-        course.update(
-            tenant_id=tenant,
-            curso_id=f"{tenant}-{number + 1:02d}",
-            instructor_nombre=teacher["full_name"],
-            instructor_dni=teacher["dni"],
-            tenant_instructor=f"{tenant}#{teacher['dni']}",
-        )
-        insert("curso", course, "curso_id")
-        seed_schedules(course, number, students)
-    print(tenant, "· cursos procesados:", len(courses), flush=True)
+    courses = json.loads(path.read_text(encoding="utf8"), parse_float=Decimal)[:30]
+    existing = pages(
+        table("curso").query, KeyConditionExpression=Key("tenant_id").eq(tenant),
+        ProjectionExpression="curso_id", ConsistentRead=True,
+    )
+    ids = {row["curso_id"] for row in existing}
+    today = date.today()
+    monday = today + timedelta(days=7 - today.weekday())
+    created = 0
+    for number, course in enumerate(courses, start=1):
+        if f"{tenant}-{number:02d}" not in ids:
+            seed_course(tenant, number, course, monday)
+            created += 1
+    print(f"{tenant} · {created} cursos nuevos · {created * len(SHIFTS)} horarios nuevos"
+          f" · {len(courses) - created} cursos conservados", flush=True)
 
 
 # Solicita los datos por terminal y registra un administrador sin reemplazar otro.
