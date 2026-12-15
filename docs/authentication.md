@@ -19,4 +19,4 @@ Las rutas protegidas devuelven `401` por sesión ausente, inválida o vencida y 
 
 ## Administración en AWS
 
-La [ruta de alta de instituciones](../services/organizations/serverless.yml) exige autorización IAM. El [operador](../ingestion/main.py) invoca la Lambda de organizaciones y registra al administrador en DynamoDB.
+La [ruta de alta de instituciones](../services/organizations/serverless.yml) exige autorización IAM. El [operador](../ingestion/main.py) invoca la Lambda de organizaciones y registra al administrador en DynamoDB. La carga de ejemplo conserva al administrador existente y genera una contraseña aleatoria por cada cuenta nueva. Solo muestra la clave al crearla y guarda su hash en `t_usuario`.

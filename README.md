@@ -121,10 +121,15 @@ Ejecuta cada comando en orden. Comprueba la cuenta y la región antes de crear r
 |---|---|
 | `./deploy.sh check` | Comprueba las herramientas y muestra la cuenta y la región. |
 | `./deploy.sh all` | Crea o actualiza el entorno, espera a las dos webs y muestra la URL. |
-| `./deploy.sh seed` | Carga Udemy y CursarPlus con tres cursos por institución y cuentas de prueba con contraseñas aleatorias. |
-| `./deploy.sh admin udemy` | Pide DNI ficticio, nombre y contraseña para crear tu acceso de administrador. Si la institución no existe, también la crea. |
+| `./deploy.sh seed` | Carga Udemy y CursarPlus. Muestra en la terminal la institución, el perfil, el nombre, el DNI y la contraseña de cada cuenta nueva. |
 
-Abre la URL, elige **Udemy → Administrador** e inicia sesión con los datos que acabas de registrar.
+**Guarda las contraseñas al crear las cuentas.** Cada una aparece una sola vez. Puedes repetir [la carga](ingestion/main.py) para añadir lo que falta. Se conservan los usuarios y los cursos existentes con sus horarios y matrículas.
+
+Cada institución nueva tiene **5 usuarios y 30 cursos**. Hay un administrador, dos instructores con 15 cursos cada uno y dos estudiantes con dos inscripciones y dos reservas cada uno. Cada curso ofrece tres turnos.
+
+Para probarlo, entra en **Udemy → Estudiante** como Marco Gil. En **Mis cursos** verás la reserva de *AWS con Lambda* para los miércoles a las 08:00. Confirma las inscripciones en el carrito y entra como **Instructor** con la cuenta de Bruno Vega. En **Estudiantes** verás a Marco en ese curso.
+
+Usa `./deploy.sh seed udemy` para cargar solo Udemy. Para crear otra institución sin cursos de ejemplo, ejecuta `./deploy.sh admin mi-campus` e ingresa los datos de su administrador.
 
 ### 3. Consultar o retirar la demo
 
