@@ -90,18 +90,33 @@ def request_data(event, headers):
     return json.loads(event.get("body") or "{}")
 
 
+# Registra solo metadatos del servidor y el resultado de la petición.
+def log_http(context, action, start, status):
+    result = "error" if status is None or status >= 500 else "rechazado" if status >= 400 else "ok"
+    print(json.dumps({
+        "tipo": "api",
+        "funcion": getattr(context, "function_name", action.__name__),
+        "requestId": getattr(context, "aws_request_id", None),
+        "duracion_ms": round((time.monotonic() - start) * 1000),
+        "resultado": result,
+        "http_status": status,
+    }), flush=True)
+
+
 # Adapta una función del servicio al formato de API Gateway.
 def endpoint(action):
     # Ejecuta la operación y convierte el resultado o el error en una respuesta HTTP.
     @wraps(action)
     def handler(event, context):
-        status = 200
+        start = time.monotonic()
+        status = None
         out = {"Content-Type": "application/json", "Cache-Control": "no-store"}
         try:
             headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
             data = request_data(event, headers)
             require(isinstance(data, dict))
             payload = action(data, headers, out)
+            status = 200
         except Problem as error:
             status, payload = error.code, {"error": str(error)}
         except (ValueError, TypeError):
@@ -110,6 +125,8 @@ def endpoint(action):
             if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
             status, payload = 409, {"error": "Este registro ya existe o cambió."}
+        finally:
+            log_http(context, action, start, status)
         return {"statusCode": status, "headers": out, "body": json.dumps(payload, default=str)}
     return handler
 

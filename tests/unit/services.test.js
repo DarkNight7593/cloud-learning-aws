@@ -26,7 +26,7 @@ test('un evento repetido mantiene una sola copia del horario', () => {
 test('un fallo parcial indica dónde reanudar el lote', async () => {
   const visited = []
   // Simula un fallo al recibir el segundo registro.
-  const handler = batch(async record => {
+  const handler = batch('t_curso', async record => {
     visited.push(record.dynamodb.SequenceNumber)
     if (visited.length === 2) throw new Error('fallo simulado')
   })

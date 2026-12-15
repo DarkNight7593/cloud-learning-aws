@@ -1,5 +1,6 @@
 const { createHash } = require('node:crypto')
 const { get, check, Problem } = require('./db')
+const { logHttp } = require('./logs')
 
 const sessionCookie = /(?:^|;\s*)campus=([a-z][a-z0-9-]{2,31})\.([a-f0-9]{64})(?:;|$)/
 const conflicts = ['TransactionCanceledException', 'ConditionalCheckFailedException']
@@ -52,14 +53,15 @@ function failure(error) {
   if (conflicts.includes(error.name)) {
     return response(409, { error: 'El registro cambió o ya existe. Actualiza la página.' })
   }
-  console.error('Operación fallida', error.name)
   return response(500, { error: 'No se pudo completar la operación.' })
 }
 
 // Prepara un controlador con autenticación y manejo común de errores.
 function endpoint(action) {
   // Valida la solicitud antes de pasar el usuario y los datos a la operación.
-  return async event => {
+  return async (event, context) => {
+    const start = performance.now()
+    let result, detail
     try {
       const headers = {}
       for (const [key, value] of Object.entries(event.headers || {})) {
@@ -68,13 +70,23 @@ function endpoint(action) {
       if (event.httpMethod !== 'GET') check(headers['x-campus'] === 'web', 403, 'Solicitud no autorizada.')
       const user = await authenticate(headers)
       const data = requestData(event, user.tenant)
-      return response(200, await action(user, data))
+      const payload = await action(user, data)
+      result = response(200, payload)
+      detail = { id: payload?.curso_id ?? data.curso_id, state: payload?.estado }
     } catch (error) {
-      return failure(error)
+      result = failure(error)
+      if (result.statusCode >= 500) detail = { error }
     }
+    logHttp(context, start, result.statusCode, detail)
+    return result
   }
 }
 
 // Crea el controlador que devuelve el contrato OpenAPI del servicio.
-const docs = spec => async () => response(200, spec)
+const docs = spec => async (event, context) => {
+  const start = performance.now()
+  const result = response(200, spec)
+  logHttp(context, start, result.statusCode)
+  return result
+}
 module.exports = { endpoint, docs }

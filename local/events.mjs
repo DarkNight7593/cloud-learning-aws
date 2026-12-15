@@ -46,7 +46,8 @@ async function abrirLectura(arn, shardId, secuencia, recuperar) {
 
 // Entrega el evento al consumidor y actualiza la actividad de la institución.
 async function procesar(tipo, record) {
-  const result = await consumidores[tipo].handler({ Records: [record] }, { s3, bucket })
+  const functionName = 'stream-' + tipo
+  const result = await consumidores[tipo].handler({ Records: [record] }, { s3, bucket, functionName })
   if (result.batchItemFailures.length) throw new Error('Evento pendiente')
 
   // El panel muestra únicamente el último evento de cada tabla e institución.
