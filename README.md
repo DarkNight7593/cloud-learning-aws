@@ -1,14 +1,14 @@
 # Cloud Learning AWS
 
-Plataforma de matrícula para varias instituciones. El administrador gestiona usuarios, el instructor publica cursos y horarios, y el estudiante reserva un turno y confirma su inscripción. Cada institución mantiene su propio catálogo.
+Plataforma de matrícula en AWS para varias instituciones. Los administradores gestionan usuarios, los instructores publican cursos y horarios, y los estudiantes reservan turnos y confirman su inscripción.
 
-[Arquitectura](#arquitectura-en-aws) · [Despliegue](#despliegue-en-aws) · [Demo local](#demo-local) · [Modelo de datos](docs/database.md) · [Sesiones y tokens](docs/sessions.md) · [Permisos](docs/authentication.md)
+[Arquitectura](#arquitectura-en-aws) · [Despliegue](#despliegue-en-aws) · [Demo local](#demo-local) · [Portales](#portales)
 
 ## Arquitectura en AWS
 
-**5 API REST · 29 funciones Lambda para las API · 6 tablas DynamoDB · 3 consumidores de eventos**
+**5 API REST · 32 funciones Lambda · 6 tablas de DynamoDB**
 
-El balanceador distribuye el tráfico entre dos instancias EC2 en distintas zonas de disponibilidad. [Nginx](frontend/nginx/default.conf.template) sirve la aplicación React y dirige cada petición a la API de su servicio.
+El balanceador distribuye el tráfico entre dos instancias EC2 en distintas zonas de disponibilidad. En cada una, [Nginx](frontend/nginx/default.conf.template) sirve la aplicación React desde Docker y dirige las solicitudes a API Gateway.
 
 ```mermaid
 flowchart TD
@@ -53,15 +53,14 @@ flowchart TD
   IP --> S3[("S3 privado")]
 ```
 
-- **Autenticación.** Las funciones protegidas validan la [sesión](docs/sessions.md) en `t_token`. La misma sesión funciona en ambas instancias web.
-- **Matrícula.** Una [transacción](services/purchases/handlers/main.js) registra la reserva en `t_compras` y actualiza la ocupación en `t_horario`. El consumidor de compras sincroniza el resultado con S3.
-- **Búsqueda.** Los cambios de cursos y horarios actualizan el índice de cada institución. La función `listarCursos` consulta Elasticsearch a través de [FastAPI en la red privada](infrastructure/security.yml).
+- **Acceso y permisos.** Las dos instancias comparten [sesiones](docs/sessions.md) en [DynamoDB](docs/database.md). Las rutas protegidas validan la institución y los [permisos del usuario](docs/authentication.md).
+- **Matrícula.** Una [transacción](services/purchases/handlers/main.js) registra la reserva y actualiza las plazas ocupadas. Los cambios en las compras se reflejan en un bucket privado de S3.
+- **Búsqueda.** [DynamoDB Streams](services/streams/serverless.yml) propaga los cambios de cursos y horarios a Elasticsearch. [FastAPI](search/app/routes.py) consulta el índice de cada institución.
 
-### API, funciones y datos
+<details>
+<summary>Consultar código, contratos OpenAPI y tablas por servicio</summary>
 
-Cada [servicio](services/deploy.sh) publica su propia API REST. La tabla enlaza el manifiesto de cada pila, su contrato OpenAPI y el código de sus funciones.
-
-| Pila de CloudFormation | Ruta web | Funciones Lambda | Tablas |
+| Pila en `dev` | Ruta y contrato OpenAPI | Código Lambda | Tablas |
 |---|---|---|---|
 | [api-usuario-dev](services/users/serverless.yml) | [`/api/usuario/`](services/users/openapi.json) | [7 · Python](services/users/handlers/main.py) | `t_usuario`, `t_token` |
 | [api-org-dev](services/organizations/serverless.yml) | [`/api/org/`](services/organizations/openapi.json) | [5 · Python](services/organizations/handlers/main.py) | `t_org` |
@@ -69,26 +68,13 @@ Cada [servicio](services/deploy.sh) publica su propia API REST. La tabla enlaza 
 | [api-horario-dev](services/schedules/serverless.yml) | [`/api/horario/`](services/schedules/openapi.json) | [6 · Node.js](services/schedules/handlers/main.js) | `t_horario` |
 | [api-compras-dev](services/purchases/serverless.yml) | [`/api/compra/`](services/purchases/openapi.json) | [5 · Node.js](services/purchases/handlers/main.js) | `t_compras` |
 
-<details>
-<summary>Funciones declaradas en Serverless por API y origen de eventos</summary>
-
-Las 29 funciones HTTP incluyen 24 operaciones de negocio y una función `doc` por API para publicar el contrato OpenAPI.
-
-| API | Funciones de negocio |
-|---|---|
-| `api-usuario` | `crear`, `login`, `logout`, `validar`, `listar`, `buscar` |
-| `api-org` | `crearorg`, `listarorg`, `buscarorg`, `modificarorg` |
-| `api-curso` | `crearCurso`, `listarCursos`, `obtenerCurso`, `actualizarCurso`, `eliminarCurso` |
-| `api-horario` | `crearHorario`, `listarHorario`, `obtenerHorario`, `actualizarHorario`, `eliminarHorario` |
-| `api-compras` | `comprarCurso`, `listarCompras`, `eliminarCompra`, `actualizarCompras` |
-
-[DynamoDB Streams](services/streams/serverless.yml) activa tres funciones adicionales. `procesarCursosStream` y `procesarHorariosStream` actualizan Elasticsearch. `procesarComprasStream` mantiene los objetos de S3.
+Los [servicios](services/deploy.sh) incluyen 24 funciones de negocio, 5 para publicar los contratos OpenAPI y 3 para procesar eventos de DynamoDB Streams.
 
 </details>
 
 ## Despliegue en AWS
 
-[deploy.sh](deploy.sh) crea **7 pilas de CloudFormation**. Actualiza la [infraestructura](infrastructure/serverless.yml) al final para entregar las cinco URL de las API a [Nginx](frontend/nginx/default.conf.template).
+[deploy.sh](deploy.sh) usa Serverless Framework para desplegar **7 pilas de CloudFormation** que agrupan la [infraestructura](infrastructure/serverless.yml), las cinco API y los consumidores de eventos con S3.
 
 ```mermaid
 flowchart LR
@@ -97,51 +83,57 @@ flowchart LR
   C --> D["Balanceador y 2 webs"]
 ```
 
-### 1. Preparar el entorno
+### Preparación
 
-Necesitas AWS CLI v2, Node.js 22 o superior, Serverless Framework v4 autenticado y Python 3.11 o superior. Las EC2 clonan el commit publicado en GitHub. Usa un `origin` público y una copia limpia sincronizada con `main`.
-
-Abre Bash en la raíz del proyecto. En Windows, usa Git Bash.
+- **Herramientas.** Bash (Git Bash en Windows), AWS CLI v2, Node.js 22+, Python 3.11+ y Serverless Framework v4 autenticado.
+- **Repositorio.** Las EC2 clonan el código desde GitHub. Usa un `origin` público y una copia local limpia, sincronizada con `main`.
 
 ```bash
-# Crea la configuración local la primera vez.
-cp .env.example .env
-
-# Instala las dependencias para cargar datos y crear cuentas.
+cp -n .env.example .env
 python3 -m pip install -r ingestion/requirements.txt
 ```
 
-En `.env`, indica en `AWS_PROFILE` tu perfil con permisos de despliegue e IAM. En CloudShell, quita esa línea del [ejemplo](.env.example). Para habilitar la demo, cambia `ALLOW_HTTP_DEMO` a `true`. **Usa solo datos ficticios porque la conexión HTTP no está cifrada.**
+En `.env`, ajusta `AWS_REGION` y `AWS_PROFILE` según el [ejemplo](.env.example). Usa un perfil con permisos de despliegue e IAM. En CloudShell, omite `AWS_PROFILE`.
 
-### 2. Desplegar y entrar
+Activa `ALLOW_HTTP_DEMO=true` y **usa solo datos ficticios**. La conexión HTTP no está cifrada.
 
-Ejecuta cada comando en orden. Comprueba la cuenta y la región antes de crear recursos.
+### Despliegue y prueba
 
-| Comando | Qué hace |
+| Comando | Resultado |
 |---|---|
-| `./deploy.sh check` | Comprueba las herramientas y muestra la cuenta y la región. |
-| `./deploy.sh all` | Crea o actualiza el entorno, espera a las dos webs y muestra la URL. |
-| `./deploy.sh seed` | Carga Udemy y CursarPlus. Muestra en la terminal la institución, el perfil, el nombre, el DNI y la contraseña de cada cuenta nueva. |
+| `./deploy.sh check` | Verifica las herramientas y muestra la cuenta y la región. |
+| `./deploy.sh all` | Crea o actualiza el entorno y muestra la URL del campus. |
+| `./deploy.sh seed` | Carga [Udemy y CursarPlus](ingestion/main.py) con 5 usuarios y 30 cursos por institución. |
+| `./deploy.sh status` | Consulta la URL y el estado de las instancias web. |
 
-**Guarda las contraseñas al crear las cuentas.** Cada una aparece una sola vez. Puedes repetir [la carga](ingestion/main.py) para añadir lo que falta. Se conservan los usuarios y los cursos existentes con sus horarios y matrículas.
+**Guarda las contraseñas nuevas.** Solo aparecen una vez en la terminal. Las cuentas y los cursos existentes se conservan.
 
-Cada institución nueva tiene **5 usuarios y 30 cursos**. Hay un administrador, dos instructores con 15 cursos cada uno y dos estudiantes con dos inscripciones y dos reservas cada uno. Cada curso ofrece tres turnos.
+**Prueba rápida en Udemy.** Como Marco Gil, confirma las inscripciones del carrito. Como Bruno Vega, abre **Estudiantes** y verifica que Marco figure en *AWS con Lambda*.
 
-Para probarlo, entra en **Udemy → Estudiante** como Marco Gil. En **Mis cursos** verás la reserva de *AWS con Lambda* para los miércoles a las 08:00. Confirma las inscripciones en el carrito y entra como **Instructor** con la cuenta de Bruno Vega. En **Estudiantes** verás a Marco en ese curso.
+### Eliminar el entorno
 
-Usa `./deploy.sh seed udemy` para cargar solo Udemy. Para crear otra institución sin cursos de ejemplo, ejecuta `./deploy.sh admin mi-campus` e ingresa los datos de su administrador.
-
-### 3. Consultar o retirar la demo
-
-| Comando | Qué hace |
-|---|---|
-| `./deploy.sh status` | Muestra la URL y qué servidores web responden. |
-| `./deploy.sh destroy` | Tras confirmar cuenta, región y entorno, **elimina las siete pilas y sus datos**, incluidas las cuentas y las compras. |
+`./deploy.sh destroy` solicita confirmar la cuenta, la región y el entorno antes de [eliminar las siete pilas y sus datos](scripts/destroy.sh). **Los datos no se pueden recuperar.**
 
 <details>
-<summary>Registros de API y eventos en CloudWatch</summary>
+<summary>Otros comandos de administración y mantenimiento</summary>
 
-En la región del despliegue, abre **CloudWatch → Registros → Grupos de registros** y busca `/aws/lambda/`. Cada petición genera una línea JSON con la función, el resultado, el código HTTP y la duración en milisegundos. En AWS, `requestId` identifica la invocación.
+| Comando | Uso |
+|---|---|
+| `./deploy.sh seed udemy` | Cargar solo Udemy. |
+| `./deploy.sh admin mi-campus` | Crear un administrador y, si hace falta, su institución. |
+| `./deploy.sh infra` | Preparar la red y el buscador. |
+| `./deploy.sh api` | Actualizar las cinco API. |
+| `./deploy.sh api users` | Actualizar solo la API de usuarios. |
+| `./deploy.sh streams` | Actualizar los consumidores de eventos y el bucket de compras. |
+| `./deploy.sh reindex` | Reconstruir los índices de búsqueda desde DynamoDB. |
+| [`sudo /usr/local/bin/update.sh`](infrastructure/scripts/update.sh) | Actualizar los contenedores desde `main` en cada EC2, una a la vez. |
+
+</details>
+
+<details>
+<summary>Registros en CloudWatch</summary>
+
+En **CloudWatch → Registros → Grupos de registros**, busca el prefijo `/aws/lambda/` en la región del despliegue.
 
 | Operación en `dev` | Función | Campos para filtrar |
 |---|---|---|
@@ -150,35 +142,25 @@ En la región del despliegue, abre **CloudWatch → Registros → Grupos de regi
 | Exportación a S3 | `sync-elasticsearch-dev-procesarComprasStream` | `evento` = `INSERT`, `accion` = `PutObject` |
 | Actualización del buscador | `sync-elasticsearch-dev-procesarHorariosStream` | `tabla` = `t_horario`, `destino` = `elasticsearch` |
 
-Los consumidores registran cada cambio procesado. Una confirmación retira la reserva y crea la inscripción, por lo que puede generar un `REMOVE` y un `INSERT` del mismo curso. La secuencia identifica el registro para sus reintentos. La API y el consumidor tienen identificadores de invocación distintos.
-
-Los registros de aplicación excluyen contraseñas, cookies, nombres, DNI, cuerpos de peticiones y claves de objetos de S3. En Docker se consultan con `docker compose logs -f api identity`.
-
-</details>
-
-<details>
-<summary>Despliegue parcial, actualizaciones y recuperación</summary>
-
-- `./deploy.sh infra` prepara la red y el buscador, o actualiza la infraestructura existente.
-- `./deploy.sh api` publica las cinco API. Añade el nombre del servicio para actualizar solo una.
-- `./deploy.sh streams` actualiza los consumidores de eventos y su bucket de compras.
-- Para actualizar el código desde `main`, ejecuta [`sudo /usr/local/bin/update.sh`](infrastructure/scripts/update.sh) en cada EC2, una a la vez.
-- Si pierdes los índices, ejecuta `./deploy.sh reindex` desde tu terminal para reconstruirlos desde DynamoDB.
-- Antes de [retirar la demo](scripts/destroy.sh), espera a que terminen las compras. Después revisa si quedan registros o artefactos fuera de las pilas.
+Cada solicitud registra su `requestId`, resultado y duración. Los consumidores registran los cambios por separado. Los registros de aplicación omiten contraseñas, cookies, nombres y DNI.
 
 </details>
 
 ## Demo local
 
-Con Docker Compose v2 o superior puedes probar 90 cursos de tres instituciones sin credenciales de AWS.
+La demo usa Docker Compose v2, DynamoDB Local, Elasticsearch y S3 emulado. Funciona sin credenciales de AWS.
 
 ```bash
 docker compose up -d --build --wait
 ```
 
-Abre [localhost:4173](http://localhost:4173) y elige Udemy. Como administrador, crea un instructor. Entra con esa cuenta y publica un curso con horario. Con el acceso de estudiante, reserva y confirma el carrito. Comprueba la inscripción en **Estudiantes** del instructor.
+Abre [localhost:4173](http://localhost:4173), elige una institución y selecciona **Estudiante**, **Instructor** o **Administrador**. La [demo](local/gateway.mjs) incluye 90 cursos de tres instituciones.
 
-La [demo](local/gateway.mjs) usa DynamoDB Local, Elasticsearch y S3 emulado. Ejecuta [las pruebas](tests/integration/flow.mjs) con `./deploy.sh test` y detén los servicios con `docker compose down`. Los volúmenes conservan los datos.
+| Comando | Uso |
+|---|---|
+| `./deploy.sh test` | Ejecutar las [pruebas](scripts/test.sh) con la demo activa y Node.js 22+. |
+| `docker compose logs -f api identity` | Ver los registros de las API. |
+| `docker compose down` | Detener la demo y conservar los datos. |
 
 ## Portales
 
